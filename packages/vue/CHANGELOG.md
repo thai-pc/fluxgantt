@@ -1,5 +1,22 @@
 # @fluxgantt/vue
 
+## 0.7.0
+
+### Minor Changes
+
+- ff7329f: A mounted chart now recomputes the critical path only after an edit that can change the schedule
+  (tasks added, removed or reordered, `start`/`end`/`duration`, dependencies), not after a rename,
+  progress or colour change. New `enableCriticalPath?: boolean` option (default `true`): `false`
+  stops the chart from computing or highlighting the critical path. `computeCriticalPath()` is
+  unaffected.
+
+### Patch Changes
+
+- Updated dependencies [1dc6a26]
+- Updated dependencies [e9f26ce]
+- Updated dependencies [ff7329f]
+  - @fluxgantt/core@0.12.0
+
 ## 0.6.1
 
 ### Patch Changes
