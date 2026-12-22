@@ -157,7 +157,7 @@ core. There is no hosted Cloud plan on the roadmap.
 ## Repo layout (monorepo — pnpm + turbo)
 
 ```
-packages/    core, react, vue, svelte, angular, ai, msproject, cloud-sdk
+packages/    core, react, vue, svelte, angular, ai, msproject, cloud-sdk, mcp (private MCP server)
 examples/    demos per framework + feature (plain-html, react-vite, vue-vite)
 apps/        landing, playground (placeholders)
 docs/        product spec, launch drafts + assets (the docs SITE has its own repository)
