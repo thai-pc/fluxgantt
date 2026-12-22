@@ -1,0 +1,22 @@
+{
+  "extends": "../../tooling/tsconfig/library.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "paths": {
+      "@fluxgantt/angular": ["./src/public-api.ts"],
+      "@fluxgantt/angular/grid": ["./grid/src/public-api.ts"],
+      "@fluxgantt/angular/grid-editing": ["./grid-editing/src/public-api.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "grid/src",
+    "grid-editing/src",
+    "tests/unit",
+    "tests/package",
+    "tests/setup",
+    "tests/angular-jit.ts"
+  ]
+}
