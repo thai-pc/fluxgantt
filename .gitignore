@@ -44,3 +44,6 @@ pnpm-debug.log*
 # Claude subagent working artifacts (handoff files, not committed — except the README)
 .claude/work/*
 !.claude/work/README.md
+
+# svelte-package scratch output
+.svelte-kit/

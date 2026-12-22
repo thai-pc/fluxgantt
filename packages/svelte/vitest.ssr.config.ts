@@ -1,0 +1,8 @@
+// Server rendering runs separately: no `browser` resolve condition, so `.svelte` files compile for SSR.
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [svelte({ hot: false })],
+  test: { environment: 'node', include: ['tests/ssr.test.ts'] },
+});
