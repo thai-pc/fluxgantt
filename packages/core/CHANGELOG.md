@@ -1,5 +1,38 @@
 # @fluxgantt/core
 
+## 0.12.0
+
+### Minor Changes
+
+- 1dc6a26: BREAKING: input that used to be stored silently now throws, before anything is written.
+  
+  - `addTask` and `createGantt({ tasks })` throw when a task's `start` or `end` does not parse in the
+    calendar's time zone (garbage or empty string, impossible day, `new Date(NaN)`, a number,
+    missing). Because the dates are now parsed on insert, both also need `Temporal` to be available
+    when there is at least one task. Migration: validate or default dates before passing them in.
+  - `updateTask` throws when the patch has a `progress` outside `[0, 1]` or not finite, or a
+    `duration` that is negative or not finite (the `setProgress` / `resizeTask` rules). An absent or
+    `undefined` key is not checked. Migration: clamp or omit the value.
+  - `undo()` / `redo()` throw, changing nothing and keeping the entry, when a date in the entry no
+    longer parses (a `Date` object the host mutated after handing it over). They used to write part
+    of the entry and lose it.
+  
+  The messages of two other errors are shorter (invalid `historyLimit`, invalid view mode).
+- ff7329f: A mounted chart now recomputes the critical path only after an edit that can change the schedule
+  (tasks added, removed or reordered, `start`/`end`/`duration`, dependencies), not after a rename,
+  progress or colour change. New `enableCriticalPath?: boolean` option (default `true`): `false`
+  stops the chart from computing or highlighting the critical path. `computeCriticalPath()` is
+  unaffected.
+
+### Patch Changes
+
+- e9f26ce: Performance: opening and closing a grid cell editor (`withGridEditing`), and moving focus inside a large SVG chart, no
+  longer re-scan the whole chart on every style recalculation. The row focus frame was shown by a `:has()` rule on the
+  chart wrapper; it is now shown by the renderer's focus listeners. At 2000 rows the editor's open went from about 44 ms
+  to about 13 ms and its close from about 21 ms to about 7 ms. No API change. Host CSS that restyles
+  `.fg-timeline__focus-row` should use the `--fg-task-focus` / `--fg-task-focus-width` tokens; the frame's visibility is
+  now an inline `display` style.
+
 ## 0.11.1
 
 ### Patch Changes
