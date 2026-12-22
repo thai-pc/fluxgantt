@@ -98,6 +98,17 @@ test.describe('svg specifics', () => {
     expect(await accentShare(page, { x: c.left + 8, y: c.top + HEADER + 4 * ROW - c.scrollTop, width: LABEL_W - 40, height: 2 })).toBeGreaterThan(0.5);
   });
 
+  test('a key press that moves no focus shows the frame on a pointer-focused row', async ({ page }) => {
+    await page.evaluate(() => ((document.getElementById('gantt') as HTMLElement).scrollLeft = 0));
+    const shown = () => page.evaluate(() => [...document.querySelectorAll<SVGElement>('.fg-timeline__focus-row')].map((e) => getComputedStyle(e).display));
+    // `beforeEach` left the keyboard frame up: drop the focus, then click a bar.
+    await page.evaluate(() => (document.activeElement as SVGElement).blur());
+    await page.locator('.fg-timeline__row[data-row-index="0"] .fg-task__bar').click();
+    expect(await shown()).toEqual(['none', 'none']);
+    await page.keyboard.press('Shift');
+    expect(await shown()).toEqual(['inline', 'inline']);
+  });
+
   test('the column copy sits inside the sticky column box and below the header', async ({ page }) => {
     const m = await page.evaluate(() => {
       const f = document.querySelector('.fg-timeline__sticky-column .fg-timeline__focus-row')!.getBoundingClientRect();

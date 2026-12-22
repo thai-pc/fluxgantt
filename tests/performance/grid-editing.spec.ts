@@ -76,7 +76,8 @@ test('opening and closing an editor from the keyboard at 2000 SVG rows is cheap 
   console.log(`SVG 2000 rows, keyboard: open median ${m(result.open).toFixed(1)} ms, close ${m(result.close).toFixed(1)} ms`);
   expect(result.open.length).toBeGreaterThan(3);
   expect(result.mutations).toBe(0); // nothing inside the chart svg changed
-  // Measured after the fixes: open ~60 ms, close ~21 ms (the layout of the 2000-row chart; the editor's own code is ~1 ms).
+  // Measured on a loaded dev box: open ~11-13 ms, close ~5-7 ms. Before the focus frame stopped using a `:has()` rule
+  // (every style recalc re-scanned the chart) the same box read open ~44-60 ms, close ~21 ms.
   expect(m(result.open)).toBeLessThan(120);
   expect(m(result.close)).toBeLessThan(60);
 });

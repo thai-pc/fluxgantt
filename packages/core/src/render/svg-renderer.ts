@@ -311,20 +311,20 @@ const FOCUS_RING_OFFSET_PX = 5;
 // so the default UA outline on it is suppressed (the ring is the `.fg-task__focus-ring` rect).
 // `.fg-timeline__focus-row` is the row focus frame (spec-focus-visible-offscreen.md): a rect the
 // full width of the focused row, also cloned into the pinned column, so focus stays visible when the
-// bar is scrolled away or under the column. The `:has()` rule is its OWN rule: a UA without `:has`
-// drops the whole rule, and must not take the bar-ring rule down with it. The default colour
+// bar is scrolled away or under the column. It is `display:none` inline until the layer's focus listeners
+// (`sync`) show it. NOT a `:has()` rule on the layer: that made every style recalc re-scan the whole
+// chart (at 2000 rows, most of a grid editor's open and close time), so keep `:has()` out of this file. The default colour
 // is #0369a1 (5.9:1 on white); the old #0ea5e9 was 2.8:1. The frame's stroke is clamped to 2px so a wider
 // host token cannot spill into the neighbouring rows (the inset is fixed at 1px). Chromium does not
 // recolour SVG `stroke` in forced colors, and a dark blue is under 3:1 on some Windows contrast grounds
-// (#202020, #2D3236), so both strokes become `Highlight` there (separate rules inside one @media: a UA
-// without `:has` drops only the frame's), and the pinned column takes the forced Canvas ground like the chart.
+// (#202020, #2D3236), so both strokes become `Highlight` there, and the pinned column takes the forced Canvas
+// ground like the chart.
 const FOCUS_STYLE_TEXT =
   '.fg-timeline__row:focus-visible{outline:none}' +
-  '.fg-task__focus-ring,.fg-timeline__focus-row{stroke:none;pointer-events:none}.fg-timeline__focus-row{display:none}' +
+  '.fg-task__focus-ring{stroke:none;pointer-events:none}' +
   '.fg-timeline__row:focus-visible .fg-task__focus-ring{stroke:var(--fg-task-focus,#0369a1);stroke-width:var(--fg-task-focus-width,2px)}' +
-  '.fg-timeline__layer:has(.fg-timeline__row:focus-visible) .fg-timeline__focus-row{display:inline;stroke:var(--fg-task-focus,#0369a1);stroke-width:min(var(--fg-task-focus-width,2px),2px)}' +
-  '@media (forced-colors:active){.fg-timeline__row:focus-visible .fg-task__focus-ring{stroke:Highlight}' +
-  '.fg-timeline__layer:has(.fg-timeline__row:focus-visible) .fg-timeline__focus-row{stroke:Highlight}' +
+  '.fg-timeline__focus-row{pointer-events:none;stroke:var(--fg-task-focus,#0369a1);stroke-width:min(var(--fg-task-focus-width,2px),2px)}' +
+  '@media (forced-colors:active){.fg-timeline__row:focus-visible .fg-task__focus-ring,.fg-timeline__focus-row{stroke:Highlight}' +
   '.fg-timeline__sticky-column{background:Canvas!important}}';
 
 /**
@@ -352,7 +352,7 @@ export function createSvgRenderer(
   // Set as the last step of a full render() and cleared as its first, so a render that threw never
   // leaves a closure over a half-built DOM.
   // Moves the row focus frame (to `id`'s row, default the rendered focus); set by every full render.
-let place: ((id?: TaskId) => void) | undefined;
+let place: ((target?: Element) => void) | undefined;
 let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undefined;
 
   // `display:block`: no inline descender gap (kept for the export root). `grid-area:1/1` puts the chart in
@@ -371,11 +371,10 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
   // the chart's width, so blank container space beside a narrow chart is not part of the event target.
   const layer = document.createElement('div');
   // On the HTML layer, not the svg: Chromium makes an SVG element with focus listeners a Tab stop.
-  // DOM focus can move without a render (AT cursor, host `.focus()`): the frame follows it.
-  layer.addEventListener('focusin', (e) => {
-    const id = (e.target as Element).closest('[data-task-id]')?.getAttribute('data-task-id');
-    if (id) place?.(id as TaskId);
-  });
+  // DOM focus can move without a render (AT cursor, host `.focus()`): the frame follows it. It shows for a row
+  // with keyboard focus, or a focused grid cell (`withGrid`); `:focus` is already false during `focusout`, and
+  // `keyup` is listened to because a key press makes a pointer-focused row `:focus-visible` with no focus event.
+  for (const type of ['focusin', 'focusout', 'keyup']) layer.addEventListener(type, (e) => place?.(e.target as Element));
   layer.className = 'fg-timeline__layer';
   layer.style.cssText = 'display:grid;width:max-content;align-self:start';
 
@@ -882,7 +881,7 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
       el(
         'rect',
         { class: 'fg-timeline__focus-row', 'aria-hidden': 'true', x: 1, y: fy(), width, height: rowHeight - 2 },
-        { fill: 'none' },
+        { fill: 'none', display: 'none' },
       );
     svg.append(frame(totalWidth - 2));
     // Today marker (spec §9.1). Appended after the rows so it crosses OVER bars and
@@ -944,6 +943,15 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     );
     paint({ svg, overlay, column, corner });
 
+    // Guarded: an identical setAttribute still queues a MutationObserver record.
+    place = (target) => {
+      // No target (the row patch) or a target outside every row: the roving row's band.
+      const y = String(fy(target?.closest<SVGElement>('[data-task-id]')?.dataset.taskId as TaskId | undefined));
+      layer.querySelectorAll<SVGElement>('.fg-timeline__focus-row').forEach((m) => {
+        if (m.getAttribute('y') !== y) m.setAttribute('y', y);
+        if (target) m.style.display = target.matches('[role=row]:focus-visible,[role=gridcell]:focus') ? '' : 'none';
+      });
+    };
     // Focus restoration (spec §4.5 point 4), after every element is appended: the roving tab stop IS the
     // focused row, so it is found by its `tabindex` (none for a stale id: nothing is focused). Only ever
     // restored, never grabbed. `preventScroll`: a native focus() on a row scrolls the container itself
@@ -952,13 +960,6 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     if (hadFocusInside)
       svg.querySelector<SVGElement>('[tabindex="0"]')?.focus({ preventScroll: true });
 
-    // Guarded: an identical setAttribute still queues a MutationObserver record.
-    place = (id) => {
-      const y = String(fy(id));
-      layer.querySelectorAll('.fg-timeline__focus-row').forEach((m) => {
-        if (m.getAttribute('y') !== y) m.setAttribute('y', y);
-      });
-    };
     patch = (ids, focus) => {
       const had = svg.contains(document.activeElement);
       selectedIds = new Set(ids);
