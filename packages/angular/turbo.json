@@ -1,0 +1,12 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["^build", "build"],
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "build"]
+    }
+  }
+}

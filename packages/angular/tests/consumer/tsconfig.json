@@ -1,0 +1,13 @@
+{
+  "extends": "../../../../tooling/tsconfig/library.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@fluxgantt/angular": ["../../dist/types/fluxgantt-angular.d.ts"],
+      "@fluxgantt/angular/grid": ["../../dist/types/fluxgantt-angular-grid.d.ts"],
+      "@fluxgantt/angular/grid-editing": ["../../dist/types/fluxgantt-angular-grid-editing.d.ts"]
+    }
+  },
+  "angularCompilerOptions": { "strictTemplates": true },
+  "files": ["app.ts"]
+}

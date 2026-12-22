@@ -1,0 +1,68 @@
+{
+  "name": "@fluxgantt/angular",
+  "version": "0.0.0",
+  "private": true,
+  "description": "FluxGantt Angular wrapper — standalone <fg-gantt> component + injectFluxGantt function.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "gantt",
+    "gantt-chart",
+    "project-management",
+    "scheduling",
+    "timeline",
+    "typescript",
+    "angular",
+    "angular-component",
+    "signals"
+  ],
+  "homepage": "https://fluxgantt.thai-pc.com/docs/frameworks/angular",
+  "bugs": {
+    "url": "https://github.com/thai-pc/fluxgantt/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thai-pc/fluxgantt.git",
+    "directory": "packages/angular"
+  },
+  "author": "Dong Thai (https://github.com/thai-pc)",
+  "sideEffects": false,
+  "scripts": {
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json",
+    "dev": "ng-packagr -p ng-package.json -c tsconfig.lib.json --watch",
+    "test": "vitest run && vitest run -c vitest.dist.config.mts",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && ngc -p tests/consumer/tsconfig.json",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@fluxgantt/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@fluxgantt/eslint-config": "workspace:*",
+    "@fluxgantt/tsconfig": "workspace:*",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@vitest/coverage-v8": "2.1.9",
+    "jsdom": "^30.1.0",
+    "ng-packagr": "^22.3.0",
+    "rxjs": "^7.8.1",
+    "tslib": "^2.8.1",
+    "typescript": "~6.0.3",
+    "vitest": "^2.1.8",
+    "zone.js": "~0.16.0"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  }
+}
