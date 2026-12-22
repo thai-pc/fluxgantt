@@ -500,20 +500,10 @@ export function enableKeyboardNav(
     }
   }
 
-  /** Clamps `focusedTaskId`/`anchorTaskId` to a valid row per spec §4.6: the row now at the
-   *  same position, or the new last row if that position no longer exists. Empty grid →
-   *  both become `undefined`. */
+  /** Clamps focus to the last row (spec §4.6): once the focused id no longer resolves there is no
+   *  previous position to keep. An empty grid leaves nothing focused. */
   function clampFocus(rows: readonly RowLayout[]): void {
-    if (rows.length === 0) {
-      setFocus(undefined);
-      return;
-    }
-    // No stable "previous row index" is available once the id itself no longer resolves —
-    // clamp to the last row, the safe, always-valid fallback (spec §4.6's "new last row if
-    // the removed row was last" case, applied generally since we don't know the previous
-    // position once the id is gone).
-    const last = rows[rows.length - 1]!.task.id;
-    setFocus(last);
+    setFocus(rows[rows.length - 1]?.task.id);
   }
 
   function dispose(): void {

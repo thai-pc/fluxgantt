@@ -136,6 +136,7 @@ export const ganttProps = {
   // an explicit `false`).
   readOnly: { type: Boolean, required: false, default: undefined },
   enableDependencyDrag: { type: Boolean, required: false, default: undefined },
+  enableCriticalPath: { type: Boolean, required: false, default: undefined },
   rtl: { type: Boolean, required: false, default: undefined },
   onTaskChange: {
     type: Function as PropType<(task: Task, prev: Task) => void>,
@@ -170,7 +171,7 @@ export const ganttEmits = {
 /**
  * Note on construction-only props: every `GanttConfig` prop except `theme` and `onTaskChange`
  * (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `locale`, `ariaLabel`, `messages`,
- * `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `schedulingMode`, `historyLimit`,
+ * `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `enableCriticalPath`, `schedulingMode`, `historyLimit`,
  * `initialCollapsed`, `rollup`, `rtl`) is read only once, when the underlying `GanttInstance` is
  * created (`GanttInstance` has no `setViewMode`/`setDensity`/`setLocale`/`setReadOnly`/`setCalendar` — same facade gap react
  * documented). Changing these props after mount is a no-op. A consumer who needs a

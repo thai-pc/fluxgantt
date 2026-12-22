@@ -49,7 +49,7 @@ write the attribute form: `<section fgGantt [tasks]="tasks"></section>`.
 ## Uncontrolled data
 
 Every config input (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `locale`, `ariaLabel`,
-`messages`, `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `rtl`, `schedulingMode`,
+`messages`, `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `rtl`, `enableCriticalPath`, `schedulingMode`,
 `historyLimit`, `initialCollapsed`, `rollup`) is **read once**, when the instance is created. The
 instance is the source of truth afterwards: mutate through it. To apply a construction-time input
 again, recreate the component (for example with `@for (... ; track viewMode)`).

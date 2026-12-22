@@ -515,12 +515,11 @@ type GanttConfig = {
   enableDependencyDrag?:  boolean; // default true. false: no connector handles, no
                                   // drag-create-dependency; move/resize stay, linkTasks()
                                   // unaffected. Both renderers; readOnly wins. Construction-time only
-  enableCriticalPath?:    boolean; // DROPPED, not in GanttConfig: the critical path is always
-                                  // computed and painted (dashed outline + critical-path:computed).
-                                  // The specified default (false) contradicted shipped,
-                                  // a11y-relevant behaviour and flipping it would be breaking.
-                                  // Headless: call computeCriticalPath(). If a 10k-task performance
-                                  // case appears, add an additive opt-out then
+  enableCriticalPath?:    boolean; // default true. false: the chart never computes or paints
+                                  // the critical path and rendering emits no
+                                  // critical-path:computed; computeCriticalPath() still works.
+                                  // While on, recomputed only after an edit to the task set or
+                                  // order, start/end/duration, or dependencies. Construction-time
   enableKeyboardNav?:     boolean; // DROPPED, not in GanttConfig: not applying withInteraction
                                   // already means "no interaction layer", and a switch for the
                                   // a11y baseline invites non-conformant deployments

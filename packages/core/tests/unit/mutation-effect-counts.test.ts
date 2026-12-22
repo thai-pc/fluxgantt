@@ -257,7 +257,7 @@ describe('effect-run tripwires: single-write mutations stay at one run', () => {
         [
           "setProgress",
           {
-            "cpm": 1,
+            "cpm": 0,
             "data": 1,
             "paints": 1,
           },

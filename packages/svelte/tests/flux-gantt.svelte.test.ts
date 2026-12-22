@@ -137,6 +137,7 @@ describe('<FluxGantt> config', () => {
     canvasViewportHeight: 321,
     readOnly: true,
     enableDependencyDrag: false,
+    enableCriticalPath: false,
     schedulingMode: 'auto',
     historyLimit: 7,
     initialCollapsed: [],

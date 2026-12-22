@@ -59,8 +59,8 @@ function resolveRowHitDom(target: Element): { taskId: TaskId; rowIndex: number }
   // label-column clones, so a click on a pinned label resolves exactly like one on the real label.
   const rowEl = target.closest('[data-row-index]');
   const idAttr = rowEl?.getAttribute('data-task-id');
-  if (!rowEl || idAttr === null || idAttr === undefined) return undefined;
-  return { taskId: toTaskId(idAttr), rowIndex: Number(rowEl.getAttribute('data-row-index')) };
+  if (idAttr === null || idAttr === undefined) return undefined; // also when there is no row
+  return { taskId: toTaskId(idAttr), rowIndex: Number(rowEl!.getAttribute('data-row-index')) };
 }
 
 interface DownState {
@@ -195,22 +195,9 @@ export function enableClickSelect(
       return;
     }
 
-    if (event.shiftKey) {
-      // Shift held, no local anchor yet (Q2 fallback) — plain single-select + set anchor.
-      options.onSelect(hit.taskId);
-      anchorTaskId = hit.taskId;
-      anchorRowIndex = hit.rowIndex;
-      return;
-    }
-
-    if (event.ctrlKey || event.metaKey) {
-      options.onToggle(hit.taskId);
-      anchorTaskId = hit.taskId;
-      anchorRowIndex = hit.rowIndex;
-      return;
-    }
-
-    options.onSelect(hit.taskId);
+    // Shift with no local anchor yet (Q2 fallback) is a plain select; Shift wins over Ctrl/Cmd.
+    if (!event.shiftKey && (event.ctrlKey || event.metaKey)) options.onToggle(hit.taskId);
+    else options.onSelect(hit.taskId);
     anchorTaskId = hit.taskId;
     anchorRowIndex = hit.rowIndex;
   }

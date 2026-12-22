@@ -64,10 +64,10 @@ export function enableCollapseToggle(
     }
 
     if (!(event.target instanceof Element)) return;
-    const toggleEl = event.target.closest('.fg-timeline__row-toggle');
-    if (!toggleEl) return;
-    const rowEl = toggleEl.closest('[data-row-index]');
-    const idAttr = rowEl?.getAttribute('data-task-id');
+    const idAttr = event.target
+      .closest('.fg-timeline__row-toggle')
+      ?.closest('[data-row-index]')
+      ?.getAttribute('data-task-id');
     if (idAttr === null || idAttr === undefined) return;
     options.onToggleCollapse(toTaskId(idAttr));
   }
