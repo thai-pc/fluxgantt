@@ -106,7 +106,7 @@ describe('render count: one render per operation', () => {
     expect(cpmCalls()).toBe(1); // the mount's, nothing since
   });
 
-  it('every data mutation repaints once and recomputes the critical path once', () => {
+  it('every data mutation repaints once; only a schedule edit recomputes the critical path', () => {
     // removeTask() below transiently leaves a dependency pointing at a removed task (pre-existing,
     // swallowed with a warning by the reactive render).
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -114,17 +114,17 @@ describe('render count: one render per operation', () => {
     renders = 0;
     vi.mocked(criticalPath.computeCriticalPath).mockClear();
     gantt.updateTask(id('c'), { name: 'renamed' });
-    expect([renders, cpmCalls()]).toEqual([1, 1]);
+    expect([renders, cpmCalls()]).toEqual([1, 0]); // a rename cannot change the schedule
     gantt.addTask(task('d', { start: '2026-01-15T09:00', end: '2026-01-16T17:00' }));
-    expect([renders, cpmCalls()]).toEqual([2, 2]);
+    expect([renders, cpmCalls()]).toEqual([2, 1]);
     gantt.linkTasks(id('c'), id('d'), 'FS');
-    expect([renders, cpmCalls()]).toEqual([3, 3]);
+    expect([renders, cpmCalls()]).toEqual([3, 2]);
     // removeTask drops the link and then the task: two store mutations, two repaints (pre-existing,
     // unbatched). The invariant is that no repaint recomputes twice or skips the recompute.
     gantt.removeTask(id('d'));
-    expect(renders).toBe(cpmCalls());
+    expect(renders - 1).toBe(cpmCalls()); // all but the rename's
     gantt.undo();
-    expect(renders).toBe(cpmCalls());
+    expect(renders - 1).toBe(cpmCalls());
     expect(renders).toBeGreaterThanOrEqual(5);
   });
 
@@ -194,7 +194,7 @@ describe('critical-path:computed', () => {
 });
 
 describe('cyclic dependency graph', () => {
-  it('warns once per data revision, not once per repaint', () => {
+  it('warns once per change of the schedule inputs, not once per repaint', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const gantt = createGantt({ tasks });
     const { deps: dependencyStore } = getInternal(gantt);
@@ -209,6 +209,8 @@ describe('cyclic dependency graph', () => {
     gantt.toggleCollapse(id('p'));
     expect(cycleWarnings()).toBe(1);
     gantt.updateTask(id('c'), { name: 'again' });
+    expect(cycleWarnings()).toBe(1); // a rename does not retry the computation
+    gantt.updateTask(id('c'), { duration: 4 });
     expect(cycleWarnings()).toBe(2);
     expect(container.querySelector('.fg-task')).not.toBeNull(); // still painted, without a path
   });

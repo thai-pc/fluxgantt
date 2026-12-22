@@ -304,6 +304,7 @@ export interface GanttConfig {
     readonly canvasViewportHeight?: number;
     readonly density?: Density;
     readonly dependencies?: readonly DependencyInput[];
+    readonly enableCriticalPath?: boolean;
     readonly enableDependencyDrag?: boolean;
     readonly historyLimit?: number;
     readonly initialCollapsed?: readonly TaskId[];

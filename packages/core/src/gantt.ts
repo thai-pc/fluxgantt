@@ -154,6 +154,14 @@ export interface GanttConfig {
    *  (Canvas draws its handles on an overlay). Construction-time only. `readOnly: true` still wins. */
   readonly enableDependencyDrag?: boolean;
 
+  /** Default `true`. `false`: a mounted chart never computes the critical path, so nothing is marked
+   *  critical and `critical-path:computed` is not emitted by rendering. `computeCriticalPath()` still
+   *  works when you call it (and still emits), but does not highlight anything. Construction-time only.
+   *
+   *  While enabled, the chart recomputes only after an edit that can change the schedule: tasks added,
+   *  removed or reordered, `start`/`end`/`duration`, or dependencies. */
+  readonly enableCriticalPath?: boolean;
+
   /** Fired once per `updateTask`/`moveTask`/`resizeTask`/`setProgress` call, each auto-schedule
    *  cascade shift, and undo/redo of an update. NOT for `addTask`, `removeTask`, imports or
    *  dependency ops. It also fires for a no-op patch (nothing changed, `updatedAt` restamped).

@@ -122,6 +122,11 @@ export const FluxGanttGridEditing: vue.DefineComponent<vue.ExtractPropTypes<{
         required: false;
         default: undefined;
     };
+    enableCriticalPath: {
+        type: BooleanConstructor;
+        required: false;
+        default: undefined;
+    };
     rtl: {
         type: BooleanConstructor;
         required: false;
@@ -227,6 +232,11 @@ export const FluxGanttGridEditing: vue.DefineComponent<vue.ExtractPropTypes<{
         required: false;
         default: undefined;
     };
+    enableCriticalPath: {
+        type: BooleanConstructor;
+        required: false;
+        default: undefined;
+    };
     rtl: {
         type: BooleanConstructor;
         required: false;
@@ -254,6 +264,7 @@ export const FluxGanttGridEditing: vue.DefineComponent<vue.ExtractPropTypes<{
     rtl: boolean;
     readOnly: boolean;
     enableDependencyDrag: boolean;
+    enableCriticalPath: boolean;
 }, {}, {}, {}, string, vue.ComponentProvideOptions, true, {}, any>;
 
 // Warning: (ae-forgotten-export) The symbol "FluxGanttGridEmits" needs to be exported by the entry point grid-editing.d.ts

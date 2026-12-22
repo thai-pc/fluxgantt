@@ -113,6 +113,11 @@ export const FluxGantt: vue.DefineComponent<vue.ExtractPropTypes<{
         required: false;
         default: undefined;
     };
+    enableCriticalPath: {
+        type: BooleanConstructor;
+        required: false;
+        default: undefined;
+    };
     rtl: {
         type: BooleanConstructor;
         required: false;
@@ -204,6 +209,11 @@ export const FluxGantt: vue.DefineComponent<vue.ExtractPropTypes<{
         required: false;
         default: undefined;
     };
+    enableCriticalPath: {
+        type: BooleanConstructor;
+        required: false;
+        default: undefined;
+    };
     rtl: {
         type: BooleanConstructor;
         required: false;
@@ -229,6 +239,7 @@ export const FluxGantt: vue.DefineComponent<vue.ExtractPropTypes<{
     rtl: boolean;
     readOnly: boolean;
     enableDependencyDrag: boolean;
+    enableCriticalPath: boolean;
 }, {}, {}, {}, string, vue.ComponentProvideOptions, true, {}, any>;
 
 // @public

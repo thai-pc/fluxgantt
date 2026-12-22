@@ -26,7 +26,7 @@ import type { CanvasRendererHandle, CanvasRendererOptions } from './canvas-rende
 import type * as CanvasRendererModule from './canvas-renderer.js';
 // TYPE-ONLY import back into the base facade — erased at compile time, so no runtime cycle.
 import type { GanttInstance } from '../gantt.js';
-import type { CriticalPathResult, Task, TaskId } from '../types.js';
+import type { CriticalPathResult, DateInput, Task, TaskId } from '../types.js';
 import type { RolledUpRow } from './renderer-base.js';
 
 /** Task count above which `mount()` lazily loads and uses the Canvas renderer instead of SVG
@@ -258,8 +258,7 @@ function finishMount(
       withScrollAnchor(handle, mutate);
     },
     refresh: () => {
-      memo.rev = -1; // refresh() is the "recompute everything" escape hatch
-      memo.n++;
+      memo.n++; // refresh() is the "recompute everything" escape hatch
       paint();
     },
   };
@@ -320,13 +319,12 @@ function withScrollAnchor(
  * collapse or a selection change reuses them instead of paying `computeCriticalPath()` again.
  */
 interface RenderMemo {
-  /** Task + dependency revisions summed (both only ever increase, so the sum moves iff either did). */
+  /** Task + dependency revisions and `n` summed (all only increase, so the sum moves iff any did). */
   rev: number;
   criticalPath: CriticalPathResult | undefined;
+  /** What `criticalPath` was computed from; empty = nothing computed (or disabled). */
+  key: readonly unknown[];
   rollup: ReadonlyMap<TaskId, RolledUpRow> | undefined;
-  /** Critical ids waiting to be announced: the constructor paint derives before the renderer handle
-   *  exists, and a `critical-path:computed` listener must not run until it does. */
-  emit: readonly TaskId[] | undefined;
   /** True from the constructor paint until the effect's first run, which would only repeat it. */
   painted: boolean;
   /** Bumped by `refresh()` only, so its token differs from the previous paint's. */
@@ -334,8 +332,11 @@ interface RenderMemo {
 }
 
 function createMemo(): RenderMemo {
-  return { rev: -1, criticalPath: undefined, rollup: undefined, emit: undefined, painted: true, n: 0 };
+  return { rev: -1, criticalPath: undefined, key: [], rollup: undefined, painted: true, n: 0 };
 }
+
+/** A date as a value that can be compared later, even if the host reuses and mutates a `Date`. */
+const at = (date: DateInput): unknown => (date as Date).getTime?.() ?? date;
 
 /** The paint input, recomputing the memoized parts only when the data revision moved. `track`
  *  is true inside the reactive effect, where reading `.value` registers the dependencies. */
@@ -347,33 +348,45 @@ function renderInput(internal: GanttInternal, memo: RenderMemo, track: boolean):
   // (spec-collapse-expand.md §9) the single most important integration assertion of that feature.
   read(internal.sel.revision);
   const foldRevision = read(internal.fold.revision);
-  const rev = read(internal.tasks.revision) + read(internal.deps.revision);
+  const depsRevision = read(internal.deps.revision);
+  const rev = read(internal.tasks.revision) + depsRevision + memo.n;
   const tasks = internal.tasks.all();
   const dependencies = internal.deps.all();
   if (rev !== memo.rev) {
     memo.rev = rev;
-    memo.criticalPath = undefined;
-    if (tasks.length === 0) {
-      // No tasks → no critical path; reset so the next non-empty compute always re-emits.
-      internal.resetCrit();
-    } else {
-      try {
-        memo.criticalPath = computeCriticalPathFn(tasks, dependencies, internal.calendar);
-        // Announced (and noted as announced) by `renderNow`'s flush, so a memo that is discarded
-        // before it paints can never mark a set as already announced.
-        memo.emit = memo.criticalPath.criticalTaskIds;
-      } catch (err) {
-        // Cyclic graph (possible if a caller used DependencyStore.link(..., {allowCycle: true})
-        // directly, bypassing linkTasks) — the reactive render effect must NEVER throw. Swallow,
-        // render without a critical path, warn once per revision.
-        console.warn(
-          '@fluxgantt/core: computeCriticalPath failed.',
-          err,
-        );
+    // CPM reads only the task set and order, `id`, `start`, `end`, `duration` and the dependencies (no
+    // in-place update, so their revision is enough; the calendar is immutable). Recompute only when
+    // those differ, so a rename skips it and undo/redo/import/cascade need no special case. A `Date`
+    // is mutable, so its time is kept; strings and Temporal values are immutable and compared by
+    // identity (serializing a polyfilled ZonedDateTime costs ~80us). `memo.n` is for refresh().
+    const key =
+      internal.config.enableCriticalPath === false
+        ? []
+        : [memo.n, depsRevision, ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration])];
+    if (key.length !== memo.key.length || key.some((v, i) => v !== memo.key[i])) {
+      memo.key = key;
+      memo.criticalPath = undefined;
+      if (tasks.length === 0) {
+        // No tasks → no critical path; reset so the next non-empty compute always re-emits.
+        internal.resetCrit();
+      } else {
+        try {
+          memo.criticalPath = computeCriticalPathFn(tasks, dependencies, internal.calendar);
+        } catch (err) {
+          // Cyclic graph (possible if a caller used DependencyStore.link(..., {allowCycle: true})
+          // directly, bypassing linkTasks) — the reactive render effect must NEVER throw. Swallow,
+          // render without a critical path, warn once per change of the input.
+          console.warn(
+            '@fluxgantt/core: computeCriticalPath failed.',
+            err,
+          );
+        }
       }
     }
     memo.rollup = rollupFor(internal, tasks);
   }
+  // The two optional derived fields are passed as possibly-`undefined` (every consumer reads them
+  // with `?.`), which `exactOptionalPropertyTypes` needs the cast for.
   return {
     tasks,
     dependencies,
@@ -381,12 +394,12 @@ function renderInput(internal: GanttInternal, memo: RenderMemo, track: boolean):
     // Data revision token (tasks + deps + collapse + refresh): equal tokens let the renderer patch
     // the selection/focus rows instead of rebuilding. `calendar` is readonly; if it ever becomes
     // mutable it must bump a revision that feeds this sum.
-    rev: rev + foldRevision + memo.n,
+    rev: rev + foldRevision,
     selectedTaskIds: internal.sel.all(),
     collapsedIds: new Set(internal.fold.all()),
-    ...(memo.criticalPath !== undefined ? { criticalPath: memo.criticalPath } : {}),
-    ...(memo.rollup !== undefined ? { rollup: memo.rollup } : {}),
-  };
+    criticalPath: memo.criticalPath,
+    rollup: memo.rollup,
+  } as SvgRendererInput;
 }
 
 /** The reactive render effect's body — re-runs on ANY task/dependency/selection/collapse
@@ -399,12 +412,11 @@ function renderNow(
 ): void {
   const input = renderInput(internal, memo, true);
   const viewMode = internal.viewMode.value; // tracked — re-runs this effect on zoomTo()
-  if (memo.emit) {
-    const ids = memo.emit;
-    memo.emit = undefined;
-    // Emit only when the critical set actually changed (not on every mutation / render).
-    if (internal.noteCrit(ids)) internal.emit('critical-path:computed', ids);
-  }
+  // Announced here, not at compute time: the constructor paint derives before the renderer handle
+  // exists, and a listener must not run until it does (nor may a discarded memo mark a set as
+  // announced). `noteCrit` lets only a CHANGED set through.
+  const ids = memo.criticalPath?.criticalTaskIds;
+  if (ids && internal.noteCrit(ids)) internal.emit('critical-path:computed', ids);
   // The constructor already painted exactly this state, apart from which row holds the roving
   // tabindex. It painted the first row (the renderer's own default), which is also where keyboard
   // navigation starts unless something is selected — so only a selected start needs the repaint.
@@ -498,27 +510,24 @@ function rendererOptions(internal: GanttInternal): SvgRendererOptions & CanvasRe
   // A density pushed at runtime (`withViewport`/`withResponsive`) wins over the construction
   // default, so a remount or the async Canvas mount paints at it on the first paint.
   const density = internal.density ?? config.density;
-  // `exactOptionalPropertyTypes` — only include a key when the corresponding config value is
-  // actually set; an explicit `undefined` value on an optional property that isn't typed
-  // `X | undefined` is a compile error, not just redundant.
-  const opts: SvgRendererOptions & CanvasRendererOptions = {
+  // Unset config values are passed as `undefined` (both renderers default them with `??` or a
+  // destructuring default); `exactOptionalPropertyTypes` needs the cast for that.
+  const opts = {
     // `.peek()`, not `.value` — this call site runs before the reactive effect exists (outside
     // any effect()/computed() callback), so there is no active subscriber to register against
     // regardless; `.peek()` makes that intent explicit.
     viewMode: internal.viewMode.peek(),
-    ...(density !== undefined ? { density } : {}),
-    ...(config.locale !== undefined ? { locale: config.locale } : {}),
-    ...(config.ariaLabel !== undefined ? { ariaLabel: config.ariaLabel } : {}),
-    ...(config.messages !== undefined ? { messages: config.messages } : {}),
-    ...(config.canvasViewportHeight !== undefined
-      ? { viewportHeight: config.canvasViewportHeight }
-      : {}),
+    density,
+    locale: config.locale,
+    ariaLabel: config.ariaLabel,
+    messages: config.messages,
+    viewportHeight: config.canvasViewportHeight,
     // A readOnly chart must not render the connector handles — they are an interactive
     // affordance whose recognizer is NOT wired when readOnly, so rendering them would be a
     // misleading dead control. (SVG renders them on the chart; Canvas draws them on its interaction overlay and ignores this flag.)
     showLinkHandles: !config.readOnly && config.enableDependencyDrag !== false,
     paintHooks: internal.paints,
-  };
+  } as SvgRendererOptions & CanvasRendererOptions;
   return internal.tasks.size === 0
     ? { ...opts, timeRange: emptyStateTimeRange(internal) }
     : opts;
