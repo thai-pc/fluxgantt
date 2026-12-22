@@ -570,7 +570,7 @@ describe.each([
 });
 
 describe('the SVG cell ring', () => {
-  it('is one sticky element in the layer, inset into the cell, carrying the row-frame rule, and goes with the focus', async () => {
+  it('is one sticky element in the layer, inset into the cell, keeping the row frame, and goes with the focus', async () => {
     make();
     focusRow('c');
     await press('ArrowRight');
@@ -583,7 +583,7 @@ describe('the SVG cell ring', () => {
     expect(r.style.width).toBe('112px');
     const css = container.querySelectorAll('.fg-timeline__layer > style.fg-grid__css');
     expect(css).toHaveLength(1); // created once per layer, not per focus
-    expect(css[0]!.textContent).toContain('.fg-timeline__focus-row');
+    expect([...container.querySelectorAll('.fg-timeline__focus-row')].every((e) => (e as SVGElement).style.display !== 'none')).toBe(true);
     expect(css[0]!.textContent).toContain('forced-colors');
     // the cell ring sits under the pinned date axis and corner
     const layerKids = [...r.parentElement!.children];

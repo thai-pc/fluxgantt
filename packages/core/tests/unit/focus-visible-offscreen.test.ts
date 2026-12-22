@@ -75,18 +75,46 @@ describe('SVG row focus frame', () => {
     expect(column(h).getAttribute('width')).toBe('0');
   });
 
-  it('CSS: the :has rule is its own rule, inert by default, pointer-events none, no comments', () => {
+  it('CSS: inert by default, never a :has() rule, no comments', () => {
     const h = createSvgRenderer(container, input(id('a')), {});
     const css = [...h.svg.querySelectorAll('style')].map((s) => s.textContent).join('');
     expect(css).not.toContain('/*');
-    expect(css).toMatch(/\.fg-timeline__focus-row\{stroke:none;pointer-events:none\}/);
-    const hasRule = css.split('}').find((r) => r.includes(':has('))!;
+    // A `:has()` rule on the chart makes every style recalc scan every row (the grid editor's open/close cost).
+    expect(css).not.toContain(':has(');
+    expect(css).toContain('.fg-timeline__focus-row{pointer-events:none;stroke:var(--fg-task-focus,#0369a1)');
+    expect(css).toContain('.fg-timeline__row:focus-visible .fg-task__focus-ring{stroke:var(--fg-task-focus,#0369a1)');
     // Not painted at all until a row has keyboard focus: an unpainted-but-present rect in the pinned
     // column was enough to make linux Chromium drop LCD text antialiasing there (PR #139 CI probe).
-    expect(css).toContain('.fg-timeline__focus-row{display:none}');
-    expect(hasRule).toContain('.fg-timeline__focus-row{display:inline;stroke:var(--fg-task-focus,#0369a1)');
-    expect(hasRule).not.toContain('.fg-task__focus-ring');
-    expect(css).toContain('.fg-timeline__row:focus-visible .fg-task__focus-ring{stroke:var(--fg-task-focus,#0369a1)');
+    expect(frames(h).map((r) => r.style.display)).toEqual(['none', 'none']);
+  });
+});
+
+describe('row focus frame: shown by focus', () => {
+  const shown = (h: SvgRendererHandle): boolean[] => frames(h).map((r) => r.style.display !== 'none');
+
+  it('shows both rects while a row has focus, survives a full render, and goes with the focus', () => {
+    const h = createSvgRenderer(container, input(id('b')), {});
+    const row = (): SVGElement => h.svg.querySelector<SVGElement>('[role=row][tabindex="0"]')!;
+    row().focus();
+    expect(shown(h)).toEqual([true, true]);
+    h.setOptions({}); // new rects; the renderer restores the focus
+    expect(shown(h)).toEqual([true, true]);
+    row().blur();
+    expect(shown(h)).toEqual([false, false]);
+  });
+
+  it('shows for a focused grid cell and hides when focus moves to another field in the layer', () => {
+    const h = createSvgRenderer(container, input(id('b')), {});
+    const cell = h.svg.querySelector<SVGElement>('[role=gridcell]')!;
+    cell.setAttribute('tabindex', '-1');
+    cell.focus();
+    expect(shown(h)).toEqual([true, true]);
+    cell.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    expect(shown(h)).toEqual([true, true]);
+    const field = document.createElement('input');
+    h.pointerEventTarget.append(field);
+    field.focus();
+    expect(shown(h)).toEqual([false, false]);
   });
 });
 

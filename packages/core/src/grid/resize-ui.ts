@@ -195,13 +195,9 @@ export function onKey(env: ResizeEnv, e: KeyboardEvent): void {
 }
 
 // One stylesheet per layer, created on the first cell or header focus (not per focus: adding and removing a
-// stylesheet re-matches `:has()` on every row). A focused cell keeps the row's focus frame (the chart's
-// `:focus-visible` rule only knows a focused ROW): while the cell ring exists, the frame rects show. Two rules,
-// as the renderer's own (a UA without `:has` drops only its own rule). Forced colors repaint a border as
-// CanvasText, so the ring and the frame take `Highlight` there.
-const RING_CSS =
-  '.fg-timeline__layer:has(.fg-grid__cell) .fg-timeline__focus-row{display:inline;stroke:var(--fg-task-focus,#0369a1);stroke-width:min(var(--fg-task-focus-width,2px),2px)}' +
-  '@media (forced-colors:active){.fg-timeline__layer:has(.fg-grid__cell) .fg-timeline__focus-row{stroke:Highlight}.fg-grid__ring{border-color:Highlight!important}}';
+// stylesheet re-matches every row). Forced colors repaint a border as CanvasText, so the ring takes `Highlight`
+// there. The row frame behind a focused cell is the renderer's (no `:has()` here either: see `svg-renderer.ts`).
+const RING_CSS = '@media (forced-colors:active){.fg-grid__ring{border-color:Highlight!important}}';
 
 /** The SVG focus frame over the focused header or cell (the real ones are invisible live; Canvas paints its own). */
 export function ring(env: ResizeEnv): void {

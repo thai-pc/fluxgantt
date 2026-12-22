@@ -616,7 +616,7 @@ export function layoutDependencyPath(
     // Fail-fast on an unknown type (review N5) rather than destructuring `undefined` into
     // an opaque TypeError. Resilient callers (`svg-renderer.renderDependencies`) skip such
     // a dependency via `isKnownDependencyType` before ever reaching here.
-    throw new Error(`layoutDependencyPath: unknown dependency type "${dependency.type}"`);
+    throw new Error(`unknown dependency type "${dependency.type}"`);
   }
   const [fromEdge, toEdge] = edges;
   const p0 = anchorOf(fromBar, fromEdge);
