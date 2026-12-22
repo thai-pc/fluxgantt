@@ -59,6 +59,7 @@ export abstract class ɵFluxGanttBase<I extends FluxGanttInstance = FluxGanttIns
   readonly readOnly = input(undefined, { transform: ɵoptionalBoolean });
   readonly enableDependencyDrag = input(undefined, { transform: ɵoptionalBoolean });
   readonly rtl = input(undefined, { transform: ɵoptionalBoolean });
+  readonly enableCriticalPath = input(undefined, { transform: ɵoptionalBoolean });
   readonly schedulingMode = input<GanttConfig['schedulingMode']>();
   readonly historyLimit = input<GanttConfig['historyLimit']>();
   readonly initialCollapsed = input<GanttConfig['initialCollapsed']>();

@@ -28,6 +28,7 @@ export const CONFIG_DISPOSITION = {
   canvasViewportHeight: 'forwarded',
   readOnly: 'forwarded',
   enableDependencyDrag: 'forwarded',
+  enableCriticalPath: 'forwarded',
   schedulingMode: 'forwarded',
   historyLimit: 'forwarded',
   initialCollapsed: 'forwarded',

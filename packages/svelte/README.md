@@ -54,7 +54,7 @@ assigned to `globalThis.Temporal`.
 
 Every `GanttConfig` prop (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `locale`,
 `ariaLabel`, `messages`, `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`,
-`schedulingMode`, `historyLimit`, `initialCollapsed`, `rollup`, `rtl`) is **read once**, when the
+`enableCriticalPath`, `schedulingMode`, `historyLimit`, `initialCollapsed`, `rollup`, `rtl`) is **read once**, when the
 instance is created. The instance is the source of truth afterwards: mutate through
 `chart.instance`. To apply a new value, remount with `{#key value}`.
 
