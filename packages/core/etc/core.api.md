@@ -360,7 +360,6 @@ export type GanttEventName = keyof GanttEventMap;
 
 // @public
 export interface GanttInstance {
-    // (undocumented)
     addTask(input: TaskInput): Task;
     canRedo(): boolean;
     canUndo(): boolean;

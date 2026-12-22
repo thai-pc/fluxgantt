@@ -135,7 +135,12 @@ describe('outliers and bad dates do not poison the duration column', () => {
     internal.tasks.add({ ...bad, id: toTaskId('bad') } as never);
     expect(values.raw(bad, cols)[1]).toBe('');
     expect(values.raw(good, cols)[1]).toBe('32');
-    expect(durations([t('x'), { ...t('bad'), start: 'not-a-date' } as TaskInput, t('y')])).toEqual(['32', '', '32']);
+    // `createGantt` rejects a bad date, so break a host-owned `Date` after it was stored.
+    const start = new Date('2026-01-05T09:00:00Z');
+    const { gantt } = setup([t('x'), t('bad', { start }), t('y')], {}, [{ id: 'duration' }], 'hours');
+    start.setTime(NaN);
+    const lines = gantt.exportGridCsv().split('\r\n').slice(1);
+    expect(lines.map((line) => line.split(',').pop())).toEqual(['32', '', '32']);
   });
 });
 

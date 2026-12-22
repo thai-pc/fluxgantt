@@ -78,6 +78,14 @@ function expectUntouched(g: G, rec: EventRecorder, fn: () => unknown, error?: un
   expect(rec.log).toEqual([]); // events AND onTaskChange are in the recorder
 }
 
+/** `addTask` rejects an unparseable date, so the only way left to store one is a `Date` that is
+ *  mutated after it was handed over. */
+function addBroken(g: G, name: string, field: 'start' | 'end'): void {
+  const date = new Date('2026-01-05T09:00:00Z');
+  g.addTask(t(name, '2026-01-05T09:00', '2026-01-06T17:00', { [field]: date }));
+  date.setTime(NaN);
+}
+
 describe('a failing write changes nothing', () => {
   it.each([
     ['start', { start: 'not-a-date' }],
@@ -108,10 +116,10 @@ describe('a failing write changes nothing', () => {
     expectUntouched(g, rec, () => g.resizeTask(id('b'), 16), CyclicDependencyError);
   });
 
-  describe('a STORED task whose date does not parse (addTask validates nothing)', () => {
-    const bad = (extra: Partial<TaskInput> = {}) => {
+  describe('a STORED task whose date stopped parsing (a host-mutated Date)', () => {
+    const bad = () => {
       const m = make();
-      m.g.addTask(t('x', 'garbage', '2026-01-06T17:00', extra));
+      addBroken(m.g, 'x', 'start');
       m.rec.clear();
       return m;
     };
@@ -126,7 +134,7 @@ describe('a failing write changes nothing', () => {
     });
     it('resizeTask, with the end bad too', () => {
       const m = make();
-      m.g.addTask(t('y', '2026-01-05T09:00', 'garbage'));
+      addBroken(m.g, 'y', 'end');
       m.rec.clear();
       expectUntouched(m.g, m.rec, () => m.g.resizeTask(id('y'), 8));
     });
@@ -357,7 +365,7 @@ describe('property: a throwing command leaves the state exactly as it was', () =
             // a back edge: any cascade through it throws
             getInternal(g).deps.link(names[names.length - 1]!, names[0]!, 'FS', { allowCycle: true });
           }
-          if (storedBad) g.addTask(t('bad', 'garbage', day(3)));
+          if (storedBad) addBroken(g, 'bad', 'start');
           for (const c of cmds) {
             const tid = names[c.n % names.length]!;
             const before = state(g);

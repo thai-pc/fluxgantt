@@ -491,16 +491,21 @@ export type UnsubscribeFn = () => void;
 /** A chart instance: tasks, dependencies, selection, history, events and export. */
 export interface GanttInstance {
   // --- Task operations (no cascade, see the module doc-comment above) ------------------
+  /**
+   * Adds one task. Throws, with nothing written, if `start` or `end` does not parse in the
+   * calendar's time zone (which therefore needs `Temporal`). `createGantt` applies the same check
+   * to `config.tasks`. Numbers (`progress`, `duration`) are not validated here.
+   */
   addTask(input: TaskInput): Task;
   /**
    * Applies `patch`. Atomic: if it throws before the write (a `start`/`end` that does not parse,
    * a cascade error in `schedulingMode: 'auto'`, or a STORED `start`/`end` of this task that does
    * not parse) nothing changes: no store write, history entry, revision bump or event. A task
    * stored with an unparseable date therefore cannot be repaired here; `removeTask` and
-   * `addTask` it, or fix the data at the source. Numbers (`progress`, `duration`) are not
-   * validated: `NaN` / `Infinity` are the caller's responsibility (`setProgress` and
-   * `resizeTask` do range-check theirs). A throwing `onTaskChange` hook runs after the write is
-   * announced and is not rolled back.
+   * `addTask` it, or fix the data at the source. A patched `progress` must be in `[0, 1]` and a
+   * patched `duration` finite and `>= 0` (the `setProgress` / `resizeTask` rules), else it
+   * throws; an absent or `undefined` key is not checked. A throwing `onTaskChange` hook runs
+   * after the write is announced and is not rolled back.
    */
   updateTask(id: TaskId, patch: TaskPatch): Task;
   removeTask(id: TaskId): void;
@@ -530,7 +535,7 @@ export interface GanttInstance {
    *   safe). `name` gets NO suffix (e.g. no `"(copy)"`) — see spec §5 rationale.
    *
    * Multiple copies from one call collapse into ONE undo/redo history entry (mirrors
-   * `#commitDeleteSelected`'s `#beginTransaction`/`#endTransaction` pattern) — `undo()` removes
+   * `#commitDeleteSelected`'s grouped `#run`) — `undo()` removes
    * every copy created by that one `duplicateTask()` call in a single step.
    *
    * Explicit `taskId` that does not resolve in the live store THROWS (matches
@@ -538,7 +543,7 @@ export interface GanttInstance {
    * invalid explicit id is treated as a caller error, not a silent no-op). Omitted `taskId`
    * with an EMPTY current selection is a safe no-op, returns `[]` (matches
    * `#commitDeleteSelected`'s own "nothing selected → do nothing" posture) — no history entry,
-   * no events, no transaction opened.
+   * no events.
    *
    * Does NOT auto-select the new copies — call `select(result.map(t => t.id))` if desired.
    *
@@ -616,7 +621,9 @@ export interface GanttInstance {
    * the stores — never calls `#maybeCascade`, never goes back through `addTask`/`linkTasks`/
    * etc. NOT gated by `readOnly` (mirrors `readOnly`'s existing "governs rendered
    * interactivity, not the method surface" posture). Throws if the instance is destroyed (same
-   * `#assertAlive` posture as every other mutating method).
+   * `#assertAlive` posture as every other mutating method). Atomic: if a date in the entry no
+   * longer parses (a `Date` the host mutated after handing it over), it throws with nothing
+   * changed and the entry stays on the stack.
    */
   undo(): boolean;
 
@@ -751,12 +758,9 @@ class Gantt implements GanttInstance {
   readonly #undoStack: HistoryEntry[] = [];
   readonly #redoStack: HistoryEntry[] = [];
   readonly #historyLimit: number;
-  /** Non-`undefined` while inside a `#beginTransaction()`/`#endTransaction()` span — ops are
-   *  buffered here instead of each committing its own entry. */
+  /** Non-`undefined` while a grouped `#run` is executing — ops are buffered here instead of each
+   *  committing its own entry. */
   #pendingOps: HistoryOp[] | undefined;
-  /** Depth counter so `#beginTransaction`/`#endTransaction` calls compose safely if a
-   *  transaction-wrapped method calls another transaction-wrapped method. */
-  #transactionDepth = 0;
   /** True while the outermost `#run` is executing its writes; `#defer` queues into `#outbox`. */
   #cmd = false;
   #outbox: Array<() => void> = [];
@@ -784,7 +788,7 @@ class Gantt implements GanttInstance {
       (!Number.isInteger(config.historyLimit) || config.historyLimit < 0)
     ) {
       throw new Error(
-        `createGantt: config.historyLimit must be a non-negative integer, got ${config.historyLimit}`,
+        `createGantt: invalid historyLimit (${config.historyLimit})`,
       );
     }
     this.#historyLimit = config.historyLimit ?? DEFAULT_HISTORY_LIMIT;
@@ -894,6 +898,7 @@ class Gantt implements GanttInstance {
         }
         seenIds.add(t.id);
       }
+      this.#spanNs(t); // throws on an unparseable date
       taskStore.add(t); // stamps id (if absent)/createdAt/updatedAt, no event emitted
     }
     // May throw (self-link / duplicate pair / cycle) — DependencyLinkError, propagated as-is.
@@ -960,8 +965,9 @@ class Gantt implements GanttInstance {
 
   addTask(input: TaskInput): Task {
     this.#assertAlive('addTask');
+    this.#spanNs(input); // throws on an unparseable date, before the write
     const task = this.#taskStore.add(input);
-    this.#recordOp({ kind: 'task-add', task });
+    this.#recordOps([{ kind: 'task-add', task }]);
     this.#emit('task:added', task);
     return task;
   }
@@ -969,6 +975,8 @@ class Gantt implements GanttInstance {
   updateTask(id: TaskId, patch: TaskPatch): Task {
     this.#assertAlive('updateTask');
     this.#requireTask(id, 'updateTask');
+    if (patch.progress !== undefined) this.#checkProgress(patch.progress, 'updateTask');
+    if (patch.duration !== undefined) this.#checkDuration(patch.duration, 'updateTask');
     const cascades =
       patch.start !== undefined || patch.end !== undefined || patch.duration !== undefined;
     return this.#commitScheduleChange(id, patch, cascades);
@@ -995,11 +1003,7 @@ class Gantt implements GanttInstance {
   resizeTask(id: TaskId, newDuration: number): Task {
     this.#assertAlive('resizeTask');
     const prev = this.#requireTask(id, 'resizeTask');
-    if (!Number.isFinite(newDuration) || newDuration < 0) {
-      throw new Error(
-        `gantt.resizeTask: invalid duration (${newDuration}) — must be a finite number >= 0`,
-      );
-    }
+    this.#checkDuration(newDuration, 'resizeTask');
     // Sets BOTH `end` (so the rendered bar — whose width comes from start/end, not
     // `duration` — actually resizes) AND explicit `duration` (authoritative for
     // computeCriticalPath's `resolveDuration()`), keeping the two consistent. `end` is
@@ -1013,9 +1017,7 @@ class Gantt implements GanttInstance {
   setProgress(id: TaskId, progress: number): Task {
     this.#assertAlive('setProgress');
     this.#spanNs(this.#requireTask(id, 'setProgress'));
-    if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
-      throw new Error(`gantt.setProgress: invalid progress (${progress}) — must be in [0, 1]`);
-    }
+    this.#checkProgress(progress, 'setProgress');
     return this.#applyPatch(id, { progress });
   }
 
@@ -1026,8 +1028,6 @@ class Gantt implements GanttInstance {
       taskId !== undefined
         ? [taskId] // the map below throws if not found
         : this.#selectionStore.all(); // current selection, insertion order
-    if (sourceIds.length === 0) return [];
-
     const tz = this.#calendar.timezone;
 
     // Build EVERY copy's input before the first write: a source whose dates or duration make
@@ -1126,7 +1126,7 @@ class Gantt implements GanttInstance {
     this.#assertAlive('linkTasks');
     // may throw — no event on throw
     const dep = this.#dependencyStore.link(from, to, type, lag === undefined ? {} : { lag });
-    this.#recordOp({ kind: 'dependency-add', dependency: dep });
+    this.#recordOps([{ kind: 'dependency-add', dependency: dep }]);
     this.#emit('dependency:added', dep);
     return dep;
   }
@@ -1135,7 +1135,7 @@ class Gantt implements GanttInstance {
     this.#assertAlive('unlinkTasks');
     const dependency = this.#dependencyStore.unlink(from, to); // at most one per pair
     if (!dependency) return;
-    this.#recordOp({ kind: 'dependency-remove', dependency });
+    this.#recordOps([{ kind: 'dependency-remove', dependency }]);
     this.#emit('dependency:removed', dependency.id);
   }
 
@@ -1213,7 +1213,7 @@ class Gantt implements GanttInstance {
   undo(): boolean {
     this.#assertAlive('undo');
     return this.#run(() => {
-      const entry = this.#undoStack.pop();
+      const entry = this.#take(this.#undoStack);
       if (!entry) return false;
       for (let i = entry.ops.length - 1; i >= 0; i--) this.#applyOp(entry.ops[i]!, false);
       this.#redoStack.push(entry);
@@ -1227,7 +1227,7 @@ class Gantt implements GanttInstance {
   redo(): boolean {
     this.#assertAlive('redo');
     return this.#run(() => {
-      const entry = this.#redoStack.pop();
+      const entry = this.#take(this.#redoStack);
       if (!entry) return false;
       for (const op of entry.ops) this.#applyOp(op, true);
       this.#undoStack.push(entry);
@@ -1253,9 +1253,7 @@ class Gantt implements GanttInstance {
   zoomTo(mode: ViewMode): void {
     this.#assertAlive('zoomTo');
     if (!ZOOM_LEVELS.includes(mode)) {
-      throw new Error(
-        `gantt.zoomTo: invalid view mode "${mode}" — must be one of ${ZOOM_LEVELS.join(', ')}`,
-      );
+      throw new Error(`gantt.zoomTo: invalid view mode "${mode}"`);
     }
     if (mode === this.#viewMode.peek()) return; // no-op: no event, no render, no scroll math
 
@@ -1359,7 +1357,7 @@ class Gantt implements GanttInstance {
   #applyPatch(id: TaskId, patch: TaskPatch): Task {
     const prev = this.#taskStore.get(id)!; // caller already asserted existence
     const next = this.#taskStore.update(id, patch);
-    this.#recordOp({ kind: 'task-update', id, prev, next });
+    this.#recordOps([{ kind: 'task-update', id, prev, next }]);
     this.#diffAndEmit(prev, next);
     this.#changed(next, prev);
     return next;
@@ -1367,11 +1365,9 @@ class Gantt implements GanttInstance {
 
   /**
    * Shared commit path for every schedule-affecting mutation (direct write + its optional
-   * cascade). The ONLY call site of #beginTransaction/#endTransaction for the "cascade-shift
-   * grouping" half of the transaction primitive — moveTask/resizeTask/updateTask/#commitDrag
-   * all route through this one helper instead of each opening their own transaction, so a
-   * drag/API call that cascades N successors collapses into ONE history entry via ONE
-   * begin/end pair, not four independent ones.
+   * cascade). moveTask/resizeTask/updateTask/#commitDrag all route through this one helper, so
+   * a drag/API call that cascades N successors collapses into ONE history entry via one grouped
+   * `#run`.
    */
   #commitScheduleChange(id: TaskId, patch: TaskPatch, cascade: boolean): Task {
     // Plan first, write second (#run's own errors only come from `onTaskChange`, after the write
@@ -1411,7 +1407,7 @@ class Gantt implements GanttInstance {
   #applyCascadeShift({ taskId: id, start, end }: CascadeShift): void {
     const prev = this.#taskStore.get(id)!; // cascade only names tasks that exist
     const next = this.#taskStore.update(id, { start, end });
-    this.#recordOp({ kind: 'task-update', id, prev, next });
+    this.#recordOps([{ kind: 'task-update', id, prev, next }]);
     this.#emit('task:moved', next, prev.start); // a shift is always strictly later (cascade.ts), so no same-instant guard
     this.#changed(next, prev);
   }
@@ -1444,7 +1440,7 @@ class Gantt implements GanttInstance {
 
   /** Instant span (end − start) in nanoseconds — translation-invariant, so a move (both
    *  ends shifted by the same delta) preserves it. */
-  #spanNs(task: Task): bigint {
+  #spanNs(task: Pick<Task, 'start' | 'end'>): bigint {
     const timezone = this.#calendar.timezone;
     return (
       normalizeDate(task.end, timezone).epochNanoseconds -
@@ -1471,12 +1467,6 @@ class Gantt implements GanttInstance {
   }
 
   // --- Private: history (undo/redo) --------------------------------------------------------
-
-  /** Record a single op (single low-level write — `addTask`, `linkTasks`, one `#applyPatch`
-   *  call, one `#applyCascadeShift` call). Convenience wrapper over `#recordOps`. */
-  #recordOp(op: HistoryOp): void {
-    this.#recordOps([op]);
-  }
 
   /** Record a batch of ops that must land in ONE entry, atomically, even outside an explicit
    *  transaction (used by `removeTask`, which naturally produces N ops — one per removed
@@ -1506,18 +1496,16 @@ class Gantt implements GanttInstance {
     });
   }
 
-  #beginTransaction(): void {
-    if (this.#transactionDepth === 0) this.#pendingOps = [];
-    this.#transactionDepth++;
-  }
-
-  #endTransaction(): void {
-    this.#transactionDepth = Math.max(0, this.#transactionDepth - 1); // defensive floor, never throws on imbalance
-    if (this.#transactionDepth === 0) {
-      const ops = this.#pendingOps ?? [];
-      this.#pendingOps = undefined;
-      if (ops.length > 0) this.#commitEntry({ ops });
+  /** Pops the next entry after parsing every date its replay will read, so a bad one (a stored
+   *  `Date` the host mutated) throws with nothing changed; the entry stays on its stack. */
+  #take(stack: HistoryEntry[]): HistoryEntry | undefined {
+    for (const op of stack.at(-1)?.ops ?? []) {
+      if (op.kind === 'task-update') {
+        this.#spanNs(op.prev);
+        this.#spanNs(op.next);
+      }
     }
+    return stack.pop();
   }
 
   /** Applies one history op in the undo (`redo` false) or redo direction. Undo and redo are
@@ -1576,13 +1564,9 @@ class Gantt implements GanttInstance {
    *  harmless (`isCollapsed()` re-checks `children()` live) so there is no correctness
    *  requirement to prune it on every store mutation path. */
   #pruneCollapseOfMissingTasks(removedIds: readonly TaskId[]): void {
-    let changed = false;
-    for (const id of removedIds) {
-      if (this.#collapseStore.delete(id)) changed = true;
-    }
-    if (changed) this.#emit('collapse:changed', this.#collapseStore.all());
+    const pruned = removedIds.filter((id) => this.#collapseStore.delete(id));
+    if (pruned.length) this.#emit('collapse:changed', this.#collapseStore.all());
   }
-
 
   /**
    * Expands explicitly-named ids to include every descendant (recursive, all levels) of any
@@ -1620,11 +1604,17 @@ class Gantt implements GanttInstance {
     this.#cmd = true;
     try {
       return batch(() => {
-        if (group) this.#beginTransaction();
+        // `group` buffers every op into ONE entry; a nested group joins the outer buffer.
+        const owns = group && !this.#pendingOps;
+        if (owns) this.#pendingOps = [];
         try {
           return fn();
         } finally {
-          if (group) this.#endTransaction();
+          if (owns) {
+            const ops = this.#pendingOps!;
+            this.#pendingOps = undefined;
+            this.#recordOps(ops); // commits nothing when empty
+          }
           if (outer) this.#cmd = false; // before the flush: effect-emitted events go out directly
         }
       });
@@ -1732,6 +1722,20 @@ class Gantt implements GanttInstance {
   }
 
   // --- Private: guards ---------------------------------------------------------------------
+
+  #checkProgress(progress: number, method: string): void {
+    if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
+      throw new Error(`gantt.${method}: invalid progress (${progress}) — must be in [0, 1]`);
+    }
+  }
+
+  #checkDuration(duration: number, method: string): void {
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new Error(
+        `gantt.${method}: invalid duration (${duration}) — must be a finite number >= 0`,
+      );
+    }
+  }
 
   #requireTask(id: TaskId, method: string): Task {
     const task = this.#taskStore.get(id);
