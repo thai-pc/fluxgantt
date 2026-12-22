@@ -315,7 +315,11 @@ describe('property: plan-then-write equals the old write-then-cascade path', () 
           if (!threw) expect(snap(g.getTasks())).toEqual(snap(refStore.all()));
         },
       ),
-      { numRuns: Number(process.env.FG_RUNS ?? 200), ...(process.env.FG_SEED ? { seed: Number(process.env.FG_SEED), path: process.env.FG_PATH } : {}) },
+      {
+        numRuns: Number(process.env.FG_RUNS ?? 200),
+        ...(process.env.FG_SEED ? { seed: Number(process.env.FG_SEED) } : {}),
+        ...(process.env.FG_PATH ? { path: process.env.FG_PATH } : {}),
+      },
     );
   });
 });
