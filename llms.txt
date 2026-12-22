@@ -1,0 +1,98 @@
+# FluxGantt
+
+> MIT-licensed, TypeScript-first Gantt chart library for developers who embed a Gantt in their own
+> app. The engine is headless (runs without a DOM, in Node or Workers); rendering, interaction and
+> import/export are opt-in mixins. Critical path (CPM) is in the MIT core. Pre-1.0 (0.x): a minor
+> release may change an exported type or event name.
+
+Packages on npm: `@fluxgantt/core`, `@fluxgantt/react` (React 18.2+ / 19), `@fluxgantt/vue` (Vue 3.4+).
+Svelte and Angular wrappers are planned, not available.
+
+## Things to get right when generating code
+
+- Dates use the Temporal API. Core bundles no polyfill: where `globalThis.Temporal` is not native
+  (for example Node 22 and 24), install `@js-temporal/polyfill` and assign
+  `globalThis.Temporal` before calling `createGantt()`.
+- IDs are branded: create them with `toTaskId('a')`, `toResourceId`, `toDependencyId`.
+- A task needs `name`, `start`, `end`, `progress` (0 to 1) and `type`
+  (`'task' | 'summary' | 'milestone' | 'project'`). `duration` and dependency `lag` are working hours.
+- Default calendar: Monday to Friday, 09:00-17:00, UTC (`DEFAULT_CALENDAR`, `GanttConfig.calendar`).
+- Dependency types are `'FS' | 'SS' | 'FF' | 'SF'`. A link that would create a cycle throws.
+- `GanttConfig.schedulingMode` defaults to `'manual'`; `'auto'` pushes successors on schedule edits.
+- `Task.constraint` is stored but not applied by the MIT critical path.
+- `mount()`, export/import and conflict detection do not exist on a bare instance: apply the mixin.
+
+## Headless example
+
+```ts
+import { Temporal } from '@js-temporal/polyfill';
+import { createGantt, toTaskId } from '@fluxgantt/core';
+
+(globalThis as { Temporal?: unknown }).Temporal ??= Temporal;
+
+const gantt = createGantt({
+  tasks: [
+    { id: toTaskId('design'), name: 'Design', start: '2026-01-05T09:00', end: '2026-01-06T17:00', progress: 0, type: 'task' },
+    { id: toTaskId('build'), name: 'Build', start: '2026-01-07T09:00', end: '2026-01-09T17:00', progress: 0, type: 'task' },
+  ],
+  dependencies: [{ from: toTaskId('design'), to: toTaskId('build'), type: 'FS' }],
+});
+
+const { criticalTaskIds, projectEnd, schedule } = gantt.computeCriticalPath();
+```
+
+## Browser chart
+
+```ts
+import { createGantt } from '@fluxgantt/core';
+import { withRender } from '@fluxgantt/core/render';
+import { withInteraction } from '@fluxgantt/core/interaction';
+
+const gantt = withInteraction(withRender(createGantt({ tasks, dependencies })));
+gantt.on('task:moved', (task, prevStart) => {});
+gantt.mount(document.getElementById('gantt')!);
+```
+
+## API map
+
+- `createGantt(config)` returns a `GanttInstance`: `addTask`, `updateTask`, `moveTask`, `resizeTask`,
+  `setProgress`, `duplicateTask`, `removeTask`, `getTask`, `getTasks`, `findTasks`, `linkTasks`,
+  `unlinkTasks`, `getDependencies`, `getDependenciesOf`, `select`, `deselect`, `selectAll`,
+  `getSelection`, `toggleCollapse`, `collapseAll`, `expandAll`, `isCollapsed`, `undo`, `redo`,
+  `canUndo`, `canRedo`, `zoomTo`, `zoomIn`, `zoomOut`, `getViewMode`, `computeCriticalPath`, `on`,
+  `destroy`.
+- Pure functions in `@fluxgantt/core`: `computeCriticalPath`, `detectConflicts`, `computeRollup`,
+  `addWorkingHours`, `subtractWorkingHours`, `differenceInWorkingHours`, `isWorkingDay`, `isHoliday`.
+- `@fluxgantt/core/render`: `withRender` adds `mount`, `unmount`, `refresh`. SVG, switching to
+  Canvas above 2000 tasks.
+- `@fluxgantt/core/interaction`: `withInteraction` (drag move/resize/link, selection, keyboard).
+- `@fluxgantt/core/io`: `withIo` adds `exportJson`, `exportCsv`, `importJson`, `importCsv`,
+  `exportSvg`, `exportPng` (the last two need a mounted chart). The first four also exist as
+  functions.
+- `@fluxgantt/core/conflicts`: `withConflicts` adds `detectConflicts()` and the `conflict:detected` event.
+- `@fluxgantt/core/theme`: `withTheme`. `/responsive`: `withResponsive`. `/viewport`: `withViewport`
+  (`scrollToTask`, `scrollToDate`, `setDensity`). `/rtl`: `withRtl`. `/edit-hooks`: `withEditHooks`.
+- `@fluxgantt/core/grid` (`withGrid`, columns) and `@fluxgantt/core/grid-editing`
+  (`withGridEditing`): beta.
+- React: `<FluxGantt>` and `useFluxGantt` from `@fluxgantt/react`; `<FluxGanttGrid>` from
+  `@fluxgantt/react/grid`; `<FluxGanttGridEditing>` from `@fluxgantt/react/grid-editing`.
+- Vue: the same names from `@fluxgantt/vue`, `@fluxgantt/vue/grid`, `@fluxgantt/vue/grid-editing`.
+
+## Size
+
+All figures are gzip and **exclude the Temporal polyfill**: `createGantt()` alone about 8.2 KiB,
+with `withRender` + `withInteraction` about 21 KiB. Where Temporal is not native, add about
+45.8 KiB gzip for `@js-temporal/polyfill`.
+
+## Not included
+
+Resource leveling, baselines, constraint scheduling, MS Project XML and PDF export are not available
+(a paid Pro tier is planned, not on sale). There is no hosted service.
+
+## Links
+
+- [README](https://github.com/thai-pc/fluxgantt/blob/master/README.md): install, quick start, features
+- [Stability policy](https://github.com/thai-pc/fluxgantt/blob/master/STABILITY.md): what may change between versions
+- [Public API reports](https://github.com/thai-pc/fluxgantt/tree/master/packages/core/etc): every exported name and signature
+- [Examples](https://github.com/thai-pc/fluxgantt/tree/master/examples): vanilla, React, Vue
+- [MCP server](https://github.com/thai-pc/fluxgantt/tree/master/packages/mcp): the engine as MCP tools (run from source, not published to npm)

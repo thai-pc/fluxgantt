@@ -1,0 +1,37 @@
+{
+  "name": "@fluxgantt/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server exposing the headless FluxGantt engine as tools (stdio).",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "fluxgantt-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "LICENSE",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "tsup && vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@fluxgantt/core": "workspace:*",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@fluxgantt/eslint-config": "workspace:*",
+    "@fluxgantt/tsconfig": "workspace:*",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^22",
+    "tsup": "^8.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

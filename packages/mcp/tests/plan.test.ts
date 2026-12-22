@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest';
+import '../src/temporal.js';
+import { MAX_TASKS } from '../src/limits.js';
+import { PlanSession } from '../src/plan.js';
+import * as s from '../src/schemas.js';
+import { PLAN } from './fixtures.js';
+
+const load = (session: PlanSession, data: string, extra: Record<string, unknown> = {}) =>
+  session.load(s.loadSchema.parse({ format: 'json', data, ...extra }));
+const loaded = (extra: Record<string, unknown> = {}) => {
+  const session = new PlanSession();
+  load(session, PLAN, extra);
+  return session;
+};
+const page = s.pageSchema.parse({});
+const add = (session: PlanSession, input: Record<string, unknown>) =>
+  session.addTask(s.addTaskSchema.parse(input));
+const update = (session: PlanSession, input: Record<string, unknown>) =>
+  session.updateTask(s.updateTaskSchema.parse(input));
+const plan = (tasks: object[], dependencies: object[] = []) =>
+  JSON.stringify({ tasks, dependencies });
+const task = (id: string, extra: object = {}) => ({
+  id,
+  name: id,
+  start: '2026-01-05T09:00',
+  end: '2026-01-05T17:00',
+  progress: 0,
+  type: 'task',
+  ...extra,
+});
+
+describe('load and validate', () => {
+  it('computes the critical path of a loaded plan', () => {
+    const result = loaded().criticalPath(page);
+    expect(result.criticalTaskIds).toEqual(['design', 'build']);
+    expect(result.projectEnd).toBe('2026-01-09T17:00:00Z');
+    expect(result.schedule.find((r) => r.taskId === 'docs')?.slackHours).toBe(16);
+  });
+
+  it('loads CSV', () => {
+    const session = new PlanSession();
+    const data = 'id,name,start,end,progress,type\na,A,2026-01-05,2026-01-06,0,task';
+    expect(session.load(s.loadSchema.parse({ format: 'csv', data }))).toEqual({
+      taskCount: 1,
+      dependencyCount: 0,
+    });
+  });
+
+  it('needs replace: true to discard a plan', () => {
+    const session = loaded();
+    expect(() => load(session, plan([]))).toThrow(/replace: true/);
+    expect(load(session, plan([]), { replace: true }).taskCount).toBe(0);
+  });
+
+  it.each([
+    [
+      'dangling dependency',
+      plan([task('a')], [{ from: 'a', to: 'zz', type: 'FS' }]),
+      /does not exist/,
+    ],
+    [
+      'cycle',
+      plan(
+        [task('a'), task('b')],
+        [
+          { from: 'a', to: 'b', type: 'FS' },
+          { from: 'b', to: 'a', type: 'FS' },
+        ],
+      ),
+      /cycle/,
+    ],
+    ['dangling parent', plan([task('a', { parent: 'zz' })]), /parent zz does not exist/],
+    ['date out of window', plan([task('a', { end: '9999-01-01' })]), /outside/],
+    [
+      'zone annotation',
+      plan([task('a', { end: '2026-01-05T17:00[Asia/Tokyo]' })]),
+      /expected YYYY/,
+    ],
+    ['huge duration', plan([task('a', { duration: 1e9 })]), /working hours/],
+    [
+      'huge lag',
+      plan([task('a'), task('b')], [{ from: 'a', to: 'b', type: 'FS', lag: 1e9 }]),
+      /lag/,
+    ],
+    ['duplicate id', plan([task('a'), task('a')]), /duplicate/],
+    ['not JSON', '{', /invalid JSON/],
+    ['script color', plan([task('a', { color: 'url(javascript:alert(1))' })]), /color/],
+    [
+      'too many tasks',
+      plan(Array.from({ length: MAX_TASKS + 1 }, (_, i) => task(`t${i}`))),
+      /maxTaskCount/,
+    ],
+  ])('rejects %s and keeps the old plan', (_, data, message) => {
+    const session = loaded();
+    expect(() => load(session, data, { replace: true })).toThrow(message);
+    expect(session.get(page).total).toBe(3);
+    expect(session.validate(s.validateSchema.parse({ format: 'json', data }))).toMatchObject({
+      valid: false,
+    });
+  });
+
+  it('rejects a plan whose scheduling cost is too high', () => {
+    const tasks = Array.from({ length: 400 }, (_, i) =>
+      task(`t${i}`, { start: '1970-01-01', end: '2100-01-01' }),
+    );
+    expect(() => load(new PlanSession(), plan(tasks))).toThrow(/too expensive/);
+  });
+
+  it('rejects many links with far-apart dates (conflict measuring is costly)', () => {
+    const tasks = [
+      task('late', { start: '2090-01-01', end: '2090-01-02' }),
+      ...Array.from({ length: 200 }, (_, i) => task(`t${i}`)),
+    ];
+    const links = Array.from({ length: 200 }, (_, i) => ({
+      from: 'late',
+      to: `t${i}`,
+      type: 'FS',
+    }));
+    expect(() => load(new PlanSession(), plan(tasks, links))).toThrow(/too expensive/);
+  });
+
+  it('validate_plan reports counts without loading', () => {
+    const session = new PlanSession();
+    expect(session.validate(s.validateSchema.parse({ format: 'json', data: PLAN }))).toEqual({
+      valid: true,
+      taskCount: 3,
+      dependencyCount: 2,
+      conflictCount: 0,
+    });
+    expect(session.get(page).total).toBe(0);
+  });
+
+  it.each([
+    [{ timezone: 'Mars/Base' }, /time zone/],
+    [{ workingHours: [{ start: '12:00', end: '09:00' }] }, /end > start/],
+    [{ workingDays: ['mon'], workingHours: [{ start: '09:00', end: '10:00' }] }, /hours per week/],
+  ])('rejects calendar %j', (calendar, message) => {
+    expect(() => load(new PlanSession(), PLAN, { calendar })).toThrow(message);
+  });
+
+  it('keeps meta keys from polluting prototypes', () => {
+    const data = `{"tasks":[{"id":"a","name":"a","start":"2026-01-05","end":"2026-01-06","progress":0,"type":"task","meta":{"__proto__":{"polluted":1}}}]}`;
+    load(new PlanSession(), data);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+
+describe('edits', () => {
+  it('adds a task by duration and links it', () => {
+    const session = loaded();
+    const created = add(session, {
+      id: 'ship',
+      name: 'Ship',
+      start: '2026-01-12T09:00',
+      duration: 8,
+    });
+    expect(created).toMatchObject({ end: '2026-01-12T17:00:00Z', duration: 8 });
+    session.link(s.linkSchema.parse({ from: 'build', to: 'ship' }));
+    expect(session.criticalPath(page).criticalTaskIds).toContain('ship');
+    session.unlink({ from: 'build', to: 'ship' });
+    expect(session.get(page).dependencies).toHaveLength(2);
+    expect(() => session.unlink({ from: 'build', to: 'ship' })).toThrow(/no dependency/);
+  });
+
+  it('rejects a duplicate id, a missing parent, no end, and a cycle', () => {
+    const session = loaded();
+    const start = '2026-01-12';
+    expect(() => add(session, { id: 'design', name: 'x', start, duration: 1 })).toThrow(/exists/);
+    expect(() => add(session, { name: 'x', start, duration: 1, parent: 'zz' })).toThrow(/parent/);
+    expect(() => add(session, { name: 'x', start })).toThrow(/end or duration/);
+    expect(() => session.link(s.linkSchema.parse({ from: 'build', to: 'design' }))).toThrow(
+      /cycle/,
+    );
+    expect(() => update(session, { id: 'design', parent: 'design' })).toThrow(/cyclic/);
+    expect(session.get(page).total).toBe(3);
+  });
+
+  it('rejects a computed end outside the date window, changing nothing', () => {
+    const session = new PlanSession();
+    load(session, plan([task('a', { start: '2100-12-20', end: '2100-12-21' })]));
+    expect(() => add(session, { name: 'x', start: '2100-12-31', duration: 80 })).toThrow(/outside/);
+    expect(() => update(session, { id: 'a', duration: 800 })).toThrow(/outside/);
+    expect(session.get(page).total).toBe(1);
+    expect(session.undo().undone).toBe(false);
+  });
+
+  it('start alone moves, end alone resizes, duration stays consistent', () => {
+    const session = loaded();
+    add(session, { id: 'x', name: 'x', start: '2026-01-05T09:00', duration: 16 });
+    expect(update(session, { id: 'x', start: '2026-01-09T09:00' })).toMatchObject({
+      end: '2026-01-12T17:00:00Z',
+      duration: 16,
+    });
+    expect(update(session, { id: 'x', end: '2026-01-13T17:00' })).toMatchObject({ duration: 24 });
+    expect(update(session, { id: 'x', duration: 8 })).toMatchObject({
+      end: '2026-01-09T17:00:00Z',
+    });
+    expect(() => update(session, { id: 'x', end: '2026-01-01' })).toThrow(/before start/);
+  });
+
+  it('cascades successors in auto mode', () => {
+    const session = loaded({ schedulingMode: 'auto' });
+    update(session, { id: 'design', end: '2026-01-08T17:00' });
+    expect(session.get(page).tasks.find((t) => t.id === 'build')?.start).toBe(
+      '2026-01-08T17:00:00Z',
+    );
+    expect(session.conflicts(page).total).toBe(0);
+  });
+
+  it('reports conflicts in manual mode, and undo/redo reverts', () => {
+    const session = loaded();
+    update(session, { id: 'design', end: '2026-01-08T17:00' });
+    expect(session.conflicts(page).conflicts[0]).toMatchObject({
+      kind: 'dependency-violation',
+      from: 'design',
+    });
+    expect(session.undo().undone).toBe(true);
+    expect(session.conflicts(page).total).toBe(0);
+    expect(session.redo().redone).toBe(true);
+    expect(session.conflicts(page).total).toBeGreaterThan(0);
+  });
+
+  it('removes a task with its sub-tasks and dependencies', () => {
+    const session = loaded();
+    update(session, { id: 'docs', parent: 'design' });
+    expect(session.removeTask('design')).toEqual({
+      removedTasks: 2,
+      taskCount: 1,
+      dependencyCount: 0,
+    });
+  });
+});
+
+describe('export', () => {
+  it('round-trips JSON', () => {
+    const json = loaded().export('json');
+    const session = new PlanSession();
+    expect(load(session, json)).toEqual({ taskCount: 3, dependencyCount: 2 });
+  });
+
+  it('escapes CSV formulas', () => {
+    expect(loaded().export('csv')).toContain(`"'=HYPERLINK(""x"")"`);
+  });
+
+  it('pages get_plan', () => {
+    const result = loaded().get({ offset: 2, limit: 1 });
+    expect(result).toMatchObject({ total: 3, offset: 2 });
+    expect(result.tasks.map((t) => t.id)).toEqual(['docs']);
+  });
+});
+
+describe('budget', () => {
+  it('loads and schedules a long chain within the limits', () => {
+    const session = new PlanSession();
+    const tasks = Array.from({ length: 500 }, (_, i) => task(`t${i}`));
+    const dependencies = tasks.slice(1).map((t, i) => ({ from: `t${i}`, to: t.id, type: 'FS' }));
+    load(session, plan(tasks, dependencies));
+    expect(session.criticalPath(page).total).toBe(500);
+    expect(session.conflicts(page).total).toBe(499);
+  }, 120_000);
+});
