@@ -77,7 +77,6 @@ function wireInto(
   renderer: RendererKind,
 ): InteractionDisposers {
   const config = internal.config;
-  const density = config.density ?? 'default';
   // One visually hidden polite live region per mount, created here so no other capability pays for it.
   // Text goes in via `textContent` only. Keyboard commits announce; pointer drags do not.
   const live = document.createElement('div');
@@ -128,15 +127,15 @@ function wireInto(
     // assigned below; these only run on a later pointer event.
     onSelect: (taskId) => {
       keyboardNav.focusTask(taskId);
-      commitSelect(internal, taskId);
+      commitSelect(internal, [taskId]);
     },
     onToggle: (taskId) => {
       keyboardNav.focusTask(taskId);
       commitToggleSelect(internal, taskId);
     },
-    onRangeSelect: (ids) => commitRangeSelect(internal, ids),
-    onClear: () => commitClearSelection(internal),
-    density,
+    onRangeSelect: (ids) => commitSelect(internal, ids),
+    onClear: () => internal.applySel([]),
+    density: config.density ?? 'default',
     getCollapsedIds: () => new Set(internal.fold.all()),
   });
 
@@ -158,7 +157,7 @@ function wireInto(
   // themselves gated (via `isReadOnly` below AND, for Delete, defense-in-depth inside
   // `commitDeleteSelected`).
   const keyboardNav = enableKeyboardNav(handle, {
-    onSelect: (id) => commitSelect(internal, id),
+    onSelect: (id) => commitSelect(internal, [id]),
     onToggle: (id) => commitToggleSelect(internal, id),
     onRangeSelect: (anchorId, focusId) => commitKeyboardRangeSelect(internal, anchorId, focusId),
     onDeleteSelected: () => commitDeleteSelected(instance, internal),
@@ -183,7 +182,7 @@ function wireInto(
       if (t) say(ok ? (edge ? 'resized' : 'moved') : edge ? 'cannot-resize' : 'cannot-move', t);
     },
     onLink: callbacks.onDependencyCreated && ((from, to) => {
-      const [a, b] = [internal.tasks.get(from), internal.tasks.get(to)];
+      const a = internal.tasks.get(from), b = internal.tasks.get(to);
       if (a && b) {
         const ok = callbacks.onDependencyCreated!(from, to);
         say(ok ? 'linked' : 'link-failed', a, b, ok ? undefined : instance.getDependencies().some((d) => d.from === from && d.to === to) ? 'duplicate' : 'cycle');
@@ -409,8 +408,9 @@ function commitCreateDep(
   }
 }
 
-function commitSelect(internal: GanttInternal, taskId: TaskId): void {
-  internal.applySel(internal.withKids([taskId]));
+/** Selects `ids` and their descendants (click, keyboard and range select). */
+function commitSelect(internal: GanttInternal, ids: readonly TaskId[]): void {
+  internal.applySel(internal.withKids(ids));
 }
 
 function commitToggleSelect(internal: GanttInternal, taskId: TaskId): void {
@@ -423,13 +423,9 @@ function commitToggleSelect(internal: GanttInternal, taskId: TaskId): void {
   internal.applySel([...current]);
 }
 
-function commitRangeSelect(internal: GanttInternal, rawIds: readonly TaskId[]): void {
-  internal.applySel(internal.withKids(rawIds));
-}
-
 /**
- * Shift+Arrow's range-select commit point (spec-keyboard-nav.md §4.4/§6.2). `commitRangeSelect`
- * (used by Shift+click via `selection.ts`) takes a raw ID ARRAY already computed by the caller
+ * Shift+Arrow's range-select commit point (spec-keyboard-nav.md §4.4/§6.2). `commitSelect`
+ * (Shift+click via `selection.ts`) takes a raw ID ARRAY already computed by the caller
  * (`selection.ts`'s own `collectRowRange` walks the rendered DOM) — it does not compute a range
  * itself. Rather than change that signature (which would also change Shift+click's contract),
  * this small adapter computes the inclusive row range via `layoutRows()` (the same source of
@@ -444,10 +440,10 @@ function commitKeyboardRangeSelect(internal: GanttInternal, anchorId: TaskId, fo
   );
   const anchorIndex = rows.findIndex((r) => r.task.id === anchorId);
   const focusIndex = rows.findIndex((r) => r.task.id === focusId);
-  if (anchorIndex === -1 || focusIndex === -1) return; // race: id no longer resolves
+  if (anchorIndex < 0 || focusIndex < 0) return; // race: id no longer resolves
   const lo = Math.min(anchorIndex, focusIndex);
   const hi = Math.max(anchorIndex, focusIndex);
-  commitRangeSelect(internal, rows.slice(lo, hi + 1).map((r) => r.task.id));
+  commitSelect(internal, rows.slice(lo, hi + 1).map((r) => r.task.id));
 }
 
 /**
@@ -467,8 +463,4 @@ function commitDeleteSelected(instance: GanttInstance, internal: GanttInternal):
   internal.run(() => {
     for (const id of ids) instance.removeTask(id);
   }, true);
-}
-
-function commitClearSelection(internal: GanttInternal): void {
-  internal.applySel([]);
 }

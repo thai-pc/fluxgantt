@@ -152,17 +152,17 @@ async function mountCanvasAsync(
 ): Promise<void> {
   const superseded = (): boolean =>
     generation !== internal.gen() || internal.dead();
+  const fallback = (reason: FallbackReason, err: unknown, memo?: RenderMemo): void => {
+    if (superseded()) return; // superseded — abandon silently
+    console.warn(`@fluxgantt/core: Canvas renderer initialization failed (${reason}), using SVG.`, err);
+    mountSvg(internal, container, generation, taskCount, reason, memo);
+  };
 
   let canvasModule: typeof CanvasRendererModule;
   try {
     canvasModule = await import('./canvas-renderer.js');
   } catch (importErr) {
-    if (superseded()) return; // superseded — abandon silently
-    console.warn(
-      '@fluxgantt/core: Canvas renderer failed to load, using SVG.',
-      importErr,
-    );
-    mountSvg(internal, container, generation, taskCount, 'load-failed');
+    fallback('load-failed', importErr);
     return;
   }
 
@@ -180,16 +180,13 @@ async function mountCanvasAsync(
       createSvgRenderer,
     );
   } catch (constructErr) {
-    if (superseded()) return; // superseded — abandon silently
-    const reason: FallbackReason =
+    fallback(
       constructErr instanceof canvasModule.CanvasDimensionExceededError
         ? 'dimension-exceeded'
-        : 'construction-failed';
-    console.warn(
-      `@fluxgantt/core: Canvas renderer initialization failed (${reason}), using SVG.`,
+        : 'construction-failed',
       constructErr,
+      memo,
     );
-    mountSvg(internal, container, generation, taskCount, reason, memo);
     return;
   }
 
@@ -362,8 +359,8 @@ function renderInput(internal: GanttInternal, memo: RenderMemo, track: boolean):
     const key =
       internal.config.enableCriticalPath === false
         ? []
-        : [memo.n, depsRevision, ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration])];
-    if (key.length !== memo.key.length || key.some((v, i) => v !== memo.key[i])) {
+        : [tasks.length, memo.n, depsRevision, ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration])];
+    if (key.some((v, i) => v !== memo.key[i])) {
       memo.key = key;
       memo.criticalPath = undefined;
       if (tasks.length === 0) {
@@ -512,7 +509,7 @@ function rendererOptions(internal: GanttInternal): SvgRendererOptions & CanvasRe
   const density = internal.density ?? config.density;
   // Unset config values are passed as `undefined` (both renderers default them with `??` or a
   // destructuring default); `exactOptionalPropertyTypes` needs the cast for that.
-  const opts = {
+  return {
     // `.peek()`, not `.value` — this call site runs before the reactive effect exists (outside
     // any effect()/computed() callback), so there is no active subscriber to register against
     // regardless; `.peek()` makes that intent explicit.
@@ -527,8 +524,6 @@ function rendererOptions(internal: GanttInternal): SvgRendererOptions & CanvasRe
     // misleading dead control. (SVG renders them on the chart; Canvas draws them on its interaction overlay and ignores this flag.)
     showLinkHandles: !config.readOnly && config.enableDependencyDrag !== false,
     paintHooks: internal.paints,
+    timeRange: internal.tasks.size === 0 ? emptyStateTimeRange(internal) : undefined,
   } as SvgRendererOptions & CanvasRendererOptions;
-  return internal.tasks.size === 0
-    ? { ...opts, timeRange: emptyStateTimeRange(internal) }
-    : opts;
 }
