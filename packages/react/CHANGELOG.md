@@ -1,5 +1,12 @@
 # @fluxgantt/react
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [24fe623]
+  - @fluxgantt/core@0.13.1
+
 ## 0.7.1
 
 ### Patch Changes
