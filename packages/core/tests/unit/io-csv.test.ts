@@ -265,3 +265,19 @@ describe('DEFAULT_CSV_COLUMNS', () => {
     ]);
   });
 });
+
+describe('importCsv — limits hold while the file is being split', () => {
+  const header = 'id,name,start,end,progress,type\n';
+
+  it.each([
+    ['newlines', '\n'],
+    ['commas', ','],
+  ])('rejects a file of millions of %s early', (_label, ch) => {
+    expect(() => importCsv(header + ch.repeat(3_000_000))).toThrow(/exceed maxTaskCount/);
+  });
+
+  it('still accepts exactly maxTaskCount rows', () => {
+    const row = (id: string): string => `${id},n,2026-01-05,2026-01-06,0,task\n`;
+    expect(importCsv(header + row('a') + row('b'), { limits: { maxTaskCount: 2 } }).tasks).toHaveLength(2);
+  });
+});
