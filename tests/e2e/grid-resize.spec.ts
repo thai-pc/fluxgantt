@@ -38,6 +38,30 @@ async function divider(page: Page, canvas: boolean, rtl: boolean, off: number, i
   return { x: rtl ? l.right - off : l.left + off, y: l.top + 14 };
 }
 
+for (const escape of [false, true]) {
+  test(`SVG: a drag ${escape ? 'cancelled by Escape' : 'released'} before the drag chunk has loaded`, async ({ page }) => {
+  let release = (): void => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/resize-ui/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await open(page, '', false);
+  const p = await divider(page, false, false, 340, 1);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 40, p.y, { steps: 3 });
+  if (escape) await page.keyboard.press('Escape');
+  await page.mouse.up();
+  const loaded = page.waitForResponse(/resize-ui/);
+  release();
+  await loaded;
+  await frames(page);
+  await expect.poll(async () => (await widths(page))['start']).toBe(escape ? 120 : 160);
+  await expect(page.locator('#gantt .fg-grid__guide')).toHaveCount(0);
+  });
+}
+
 for (const canvas of [false, true]) {
   for (const rtl of [false, true]) {
     test.describe(`${canvas ? 'Canvas' : 'SVG'} ${rtl ? 'RTL' : 'LTR'}`, () => {
@@ -56,7 +80,7 @@ for (const canvas of [false, true]) {
         await page.mouse.up();
         await frames(page);
         await expect(page.locator('#gantt .fg-grid__guide')).toHaveCount(0);
-        expect((await widths(page))['start']).toBe(160);
+        await expect.poll(async () => (await widths(page))['start']).toBe(160);
         const w = await page.evaluate(() => document.querySelector<HTMLElement>('.fg-timeline__sticky-column, canvas.fg-timeline-canvas-labels')!.getBoundingClientRect().width);
         expect(Math.round(w)).toBe(652 + 40);
         expect(await page.evaluate(() => (window as unknown as { __gantt: G }).__gantt.getSelection())).toEqual([]);
@@ -70,7 +94,7 @@ for (const canvas of [false, true]) {
         await page.mouse.move(p.x - grow * 500, p.y, { steps: 4 });
         await page.mouse.up();
         await frames(page);
-        expect((await widths(page))['start']).toBe(48);
+        await expect.poll(async () => (await widths(page))['start']).toBe(48);
       });
 
       test('Escape cancels the drag', async ({ page }) => {
@@ -83,7 +107,7 @@ for (const canvas of [false, true]) {
         await page.mouse.up();
         await frames(page);
         await expect(page.locator('#gantt .fg-grid__guide')).toHaveCount(0);
-        expect((await widths(page))['start']).toBe(120);
+        await expect.poll(async () => (await widths(page))['start']).toBe(120);
       });
 
       test('Alt+Arrow on a focused column header resizes by 16 px (2 px with Shift), toward the chart grows', async ({ page }) => {
@@ -94,12 +118,12 @@ for (const canvas of [false, true]) {
         const away = rtl ? 'ArrowRight' : 'ArrowLeft';
         await page.keyboard.press(`Alt+${toward}`);
         await frames(page);
-        expect((await widths(page))['start']).toBe(136);
+        await expect.poll(async () => (await widths(page))['start']).toBe(136);
         await expect(head).toBeFocused(); // the repaint replaced the header; focus was put back
         await page.keyboard.press(`Alt+Shift+${toward}`);
-        expect((await widths(page))['start']).toBe(138);
+        await expect.poll(async () => (await widths(page))['start']).toBe(138);
         await page.keyboard.press(`Alt+${away}`);
-        expect((await widths(page))['start']).toBe(122);
+        await expect.poll(async () => (await widths(page))['start']).toBe(122);
         await expect(head).toBeFocused();
       });
 
@@ -160,7 +184,7 @@ for (const canvas of [false, true]) {
       expect(await head.getAttribute('tabindex')).toBe('-1'); // header MODE is navigation (G4), not resizing
       await head.focus();
       await page.keyboard.press('Alt+ArrowRight');
-      expect((await widths(page))['start']).toBe(120);
+      await expect.poll(async () => (await widths(page))['start']).toBe(120);
     });
   });
 }
