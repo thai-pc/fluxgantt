@@ -538,3 +538,22 @@ describe('computeCriticalPath — seam: options.resolveConstraint', () => {
     }
   });
 });
+
+describe('computeCriticalPath — late finish never passes the project end', () => {
+  // The successor is shorter than the predecessor, so the predecessor decides the project end.
+  it.each([
+    ['SS', 0],
+    ['SF', 0],
+    ['FS', -32],
+    ['FF', -8],
+  ] as const)('keeps the longest task critical with a %s link, lag %i', (type, lag) => {
+    const long = task('long', '2026-03-02T08:00:00', 40);
+    const short = task('short', '2026-03-02T08:00:00', 8);
+    const result = computeCriticalPath([long, short], [dep(long.id, short.id, type, lag)], cal);
+    const schedule = result.schedule.get(long.id)!;
+
+    expect(wall(schedule.lateFinish)).toBe(wall(result.projectEnd));
+    expect(schedule.slackHours).toBe(0);
+    expect(schedule.isCritical).toBe(true);
+  });
+});
