@@ -132,10 +132,10 @@ fail CI; `+ withRender()` is tracked report-only):
 
 | Composition | gzip |
 |---|---|
-| `createGantt()` alone | 8.37 KiB |
-| `+ withRender()` | 15.89 KiB |
-| `+ withRender() + withInteraction()` | 21.41 KiB |
-| everything | 26.12 KiB |
+| `createGantt()` alone | 9.03 KiB |
+| `+ withRender()` | 16.48 KiB |
+| `+ withRender() + withInteraction()` | 22.04 KiB |
+| everything | 26.78 KiB |
 
 These figures **exclude the Temporal polyfill**: core bundles none and reads `globalThis.Temporal`.
 Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**

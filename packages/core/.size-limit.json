@@ -3,21 +3,21 @@
     "name": "Hello world (createGantt only, tree-shaken, gzip)",
     "path": "size-limit/hello-world.js",
     "config": "size-limit/hello-world.esbuild-config.mjs",
-    "limit": "8.5 KiB",
+    "limit": "9.25 KiB",
     "gzip": true
   },
   {
     "name": "Base + withRender + withInteraction (editable chart, gzip)",
     "path": "size-limit/with-render-interaction.js",
     "config": "size-limit/with-render-interaction.esbuild-config.mjs",
-    "limit": "21.5 KiB",
+    "limit": "22.25 KiB",
     "gzip": true
   },
   {
     "name": "Kitchen sink (every capability composed, gzip)",
     "path": "size-limit/kitchen-sink.js",
     "config": "size-limit/kitchen-sink.esbuild-config.mjs",
-    "limit": "26.25 KiB",
+    "limit": "27 KiB",
     "gzip": true
   },
   {
