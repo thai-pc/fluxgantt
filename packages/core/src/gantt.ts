@@ -21,6 +21,8 @@ import {
   type InteractionHooks,
 } from './gantt-internal.js';
 import { TaskStore, DependencyStore, SelectionStore, CollapseStore } from './store/index.js';
+import { checkProgress } from './store/task-store.js';
+import { validateTaskDuration } from './compute/dependency-math.js';
 import type { TaskInput, TaskPatch } from './store/index.js';
 import {
   DEFAULT_CALENDAR,
@@ -29,7 +31,7 @@ import {
   addWorkingHours,
 } from './compute/working-calendar.js';
 import { computeCriticalPath as computeCriticalPathFn } from './compute/critical-path.js';
-import { computeCascade, type CascadeShift } from './compute/cascade.js';
+import { computeCascade } from './compute/cascade.js';
 import { getTemporal } from './internal/temporal.js';
 import type { SvgRendererHandle } from './render/svg-renderer.js';
 // TYPE-ONLY import — erased at compile time, so it creates no runtime edge into the Canvas
@@ -67,7 +69,7 @@ export interface GanttConfig {
    *  store's `initial` constructor array) — reuses the store's existing cycle/self-link/
    *  duplicate-pair validation instead of duplicating it. A cyclic/invalid initial
    *  dependency set throws at construction (fail fast, security.md "reject instead of
-   *  best-effort"). No custom `id` accepted (matches `link()`, which always generates
+   *  best-effort"), as does a dependency naming a task that is not in `tasks`. No custom `id` accepted (matches `link()`, which always generates
    *  one — same limitation as calling `linkTasks()` at runtime). */
   readonly dependencies?: readonly DependencyInput[];
 
@@ -492,9 +494,11 @@ export type UnsubscribeFn = () => void;
 export interface GanttInstance {
   // --- Task operations (no cascade, see the module doc-comment above) ------------------
   /**
-   * Adds one task. Throws, with nothing written, if `start` or `end` does not parse in the
-   * calendar's time zone (which therefore needs `Temporal`). `createGantt` applies the same check
-   * to `config.tasks`. Numbers (`progress`, `duration`) are not validated here.
+   * Adds one task. Throws, with nothing written, if `id` is already taken, `start` or `end` does
+   * not parse (checking them needs `Temporal`), `progress` is outside `[0, 1]`, `duration` is
+   * negative, not finite or over 100,000 hours, or the `parent` chain would lead back to the task.
+   * A `parent` that does not exist and an `end` before `start` are accepted. `createGantt` applies
+   * the same checks to `config.tasks`.
    */
   addTask(input: TaskInput): Task;
   /**
@@ -502,10 +506,9 @@ export interface GanttInstance {
    * a cascade error in `schedulingMode: 'auto'`, or a STORED `start`/`end` of this task that does
    * not parse) nothing changes: no store write, history entry, revision bump or event. A task
    * stored with an unparseable date therefore cannot be repaired here; `removeTask` and
-   * `addTask` it, or fix the data at the source. A patched `progress` must be in `[0, 1]` and a
-   * patched `duration` finite and `>= 0` (the `setProgress` / `resizeTask` rules), else it
-   * throws; an absent or `undefined` key is not checked. A throwing `onTaskChange` hook runs
-   * after the write is announced and is not rolled back.
+   * `addTask` it, or fix the data at the source. The resulting task must pass the `addTask`
+   * checks on `start`, `end`, `progress`, `duration` and `parent`. A throwing `onTaskChange` hook
+   * runs after the write is announced and is not rolled back.
    */
   updateTask(id: TaskId, patch: TaskPatch): Task;
   removeTask(id: TaskId): void;
@@ -557,6 +560,7 @@ export interface GanttInstance {
   findTasks(predicate: (task: Task) => boolean): Task[];
 
   // --- Dependency operations -------------------------------------------------------------
+  /** Throws if either task does not exist, and on whatever `DependencyStore.link` rejects. */
   linkTasks(from: TaskId, to: TaskId, type?: DependencyType, lag?: number): Dependency;
   unlinkTasks(from: TaskId, to: TaskId): void;
   getDependencies(): Dependency[];
@@ -788,7 +792,7 @@ class Gantt implements GanttInstance {
       (!Number.isInteger(config.historyLimit) || config.historyLimit < 0)
     ) {
       throw new Error(
-        `createGantt: invalid historyLimit (${config.historyLimit})`,
+        `invalid historyLimit (${config.historyLimit})`,
       );
     }
     this.#historyLimit = config.historyLimit ?? DEFAULT_HISTORY_LIMIT;
@@ -801,7 +805,6 @@ class Gantt implements GanttInstance {
       config.dependencies ?? [],
       this.#taskStore,
       this.#dependencyStore,
-      'createGantt',
     );
 
     // `initialCollapsed` (spec-collapse-expand.md §3.3) — applied AFTER `#taskStore` is
@@ -875,31 +878,20 @@ class Gantt implements GanttInstance {
    * is what makes import atomic against an ALREADY-LIVE instance, a guarantee the constructor
    * gets for free but a runtime call does not).
    *
-   * `context` only prefixes a thrown duplicate-id message (e.g. `'createGantt'` /
-   * `'gantt.importJson'`) — cosmetic. In practice this loop's own duplicate-id branch is
-   * unreachable from import: `importJson`/`importCsv` (the pure functions) already reject a
-   * duplicate id WITHIN the imported batch via their own `seenIds` check before this helper
-   * ever runs. It stays here anyway so there is exactly ONE validated load path, not two —
-   * the constructor's own callers get the identical defense-in-depth check import-sourced
-   * data merely never needs to exercise.
+   * Task values are validated by `TaskStore.add`; only here is a dependency checked against the
+   * task set it must point into.
    */
   #loadDataset(
     tasks: readonly TaskInput[],
     dependencies: readonly DependencyInput[],
     taskStore: TaskStore,
     dependencyStore: DependencyStore,
-    context: string,
   ): void {
-    const seenIds = new Set<TaskId>();
-    for (const t of tasks) {
-      if (t.id !== undefined) {
-        if (seenIds.has(t.id)) {
-          throw new Error(`${context}: duplicate task id "${t.id}"`);
-        }
-        seenIds.add(t.id);
+    for (const t of tasks) taskStore.add(t); // validates and stamps, no event emitted
+    for (const { from, to } of dependencies) {
+      if (!taskStore.has(from) || !taskStore.has(to)) {
+        throw new Error(`link ${from} → ${to}: task not found`);
       }
-      this.#spanNs(t); // throws on an unparseable date
-      taskStore.add(t); // stamps id (if absent)/createdAt/updatedAt, no event emitted
     }
     // May throw (self-link / duplicate pair / cycle) — DependencyLinkError, propagated as-is.
     dependencyStore.linkAll(dependencies);
@@ -925,7 +917,6 @@ class Gantt implements GanttInstance {
       dependencies,
       stagingTasks,
       stagingDependencies,
-      format === 'json' ? 'gantt.importJson' : 'gantt.importCsv',
     );
 
     // Staging succeeded — every item is guaranteed loadable. Now, and only now, touch the
@@ -965,7 +956,6 @@ class Gantt implements GanttInstance {
 
   addTask(input: TaskInput): Task {
     this.#assertAlive('addTask');
-    this.#spanNs(input); // throws on an unparseable date, before the write
     const task = this.#taskStore.add(input);
     this.#recordOps([{ kind: 'task-add', task }]);
     this.#emit('task:added', task);
@@ -975,8 +965,6 @@ class Gantt implements GanttInstance {
   updateTask(id: TaskId, patch: TaskPatch): Task {
     this.#assertAlive('updateTask');
     this.#requireTask(id, 'updateTask');
-    if (patch.progress !== undefined) this.#checkProgress(patch.progress, 'updateTask');
-    if (patch.duration !== undefined) this.#checkDuration(patch.duration, 'updateTask');
     const cascades =
       patch.start !== undefined || patch.end !== undefined || patch.duration !== undefined;
     return this.#commitScheduleChange(id, patch, cascades);
@@ -1003,7 +991,8 @@ class Gantt implements GanttInstance {
   resizeTask(id: TaskId, newDuration: number): Task {
     this.#assertAlive('resizeTask');
     const prev = this.#requireTask(id, 'resizeTask');
-    this.#checkDuration(newDuration, 'resizeTask');
+    // Before the calendar walk, which takes a minute to give up on an absurd value.
+    validateTaskDuration({ id, duration: newDuration } as Task, 'gantt.resizeTask');
     // Sets BOTH `end` (so the rendered bar — whose width comes from start/end, not
     // `duration` — actually resizes) AND explicit `duration` (authoritative for
     // computeCriticalPath's `resolveDuration()`), keeping the two consistent. `end` is
@@ -1016,8 +1005,8 @@ class Gantt implements GanttInstance {
 
   setProgress(id: TaskId, progress: number): Task {
     this.#assertAlive('setProgress');
-    this.#spanNs(this.#requireTask(id, 'setProgress'));
-    this.#checkProgress(progress, 'setProgress');
+    this.#requireTask(id, 'setProgress');
+    checkProgress(progress);
     return this.#applyPatch(id, { progress });
   }
 
@@ -1125,6 +1114,8 @@ class Gantt implements GanttInstance {
   linkTasks(from: TaskId, to: TaskId, type: DependencyType = 'FS', lag?: number): Dependency {
     this.#assertAlive('linkTasks');
     // may throw — no event on throw
+    this.#requireTask(from, 'linkTasks');
+    this.#requireTask(to, 'linkTasks');
     const dep = this.#dependencyStore.link(from, to, type, lag === undefined ? {} : { lag });
     this.#recordOps([{ kind: 'dependency-add', dependency: dep }]);
     this.#emit('dependency:added', dep);
@@ -1253,7 +1244,7 @@ class Gantt implements GanttInstance {
   zoomTo(mode: ViewMode): void {
     this.#assertAlive('zoomTo');
     if (!ZOOM_LEVELS.includes(mode)) {
-      throw new Error(`gantt.zoomTo: invalid view mode "${mode}"`);
+      throw new Error(`invalid view mode "${mode}"`);
     }
     if (mode === this.#viewMode.peek()) return; // no-op: no event, no render, no scroll math
 
@@ -1299,9 +1290,6 @@ class Gantt implements GanttInstance {
   computeCriticalPath(): CriticalPathResult {
     this.#assertAlive('computeCriticalPath');
     const tasks = this.#taskStore.all();
-    if (tasks.length === 0) {
-      throw new Error('gantt.computeCriticalPath: no tasks');
-    }
     // May throw CyclicDependencyError — propagated, not swallowed.
     const result = computeCriticalPathFn(tasks, this.#dependencyStore.all(), this.#calendar);
     // Explicit call → always emit; also record so the render effect won't immediately
@@ -1354,11 +1342,12 @@ class Gantt implements GanttInstance {
   /** Writes `patch` and records/announces it. Does NOT validate: every caller either patches
    *  only `progress` (`setProgress`, range-checked) or went through `#commitScheduleChange`,
    *  which has already proven the dates parse. Nothing in here can throw after the write. */
-  #applyPatch(id: TaskId, patch: TaskPatch): Task {
+  #applyPatch(id: TaskId, patch: TaskPatch, shift?: boolean): Task {
     const prev = this.#taskStore.get(id)!; // caller already asserted existence
     const next = this.#taskStore.update(id, patch);
     this.#recordOps([{ kind: 'task-update', id, prev, next }]);
-    this.#diffAndEmit(prev, next);
+    if (shift) this.#emit('task:moved', next, prev.start);
+    else this.#diffAndEmit(prev, next);
     this.#changed(next, prev);
     return next;
   }
@@ -1371,13 +1360,12 @@ class Gantt implements GanttInstance {
    */
   #commitScheduleChange(id: TaskId, patch: TaskPatch, cascade: boolean): Task {
     // Plan first, write second (#run's own errors only come from `onTaskChange`, after the write
-    // is announced): an unparseable date, or a cascade that throws (cycle, calendar guard), aborts
-    // here with no store write, no history entry, no revision bump and no event. The shifts are
+    // is announced): a cascade that throws (cycle, unparseable date, calendar guard) aborts before
+    // any write, and `TaskStore.update` rejects a bad value before it writes. The shifts are
     // computed against the task as it WILL be after the patch.
     const prev = this.#taskStore.get(id)!;
     const draft = { ...prev, ...patch, id };
     this.#spanNs(prev); // a stored task whose date does not parse cannot be written: it would throw after the write
-    this.#spanNs(draft); // throws on an unparseable date
     const shifts =
       cascade && this.#config.schedulingMode === 'auto'
         ? computeCascade(
@@ -1389,27 +1377,11 @@ class Gantt implements GanttInstance {
         : [];
     return this.#run(() => {
       const next = this.#applyPatch(id, patch);
-      for (const s of shifts) this.#applyCascadeShift(s);
+      // A shift is a pure, strictly later move (cascade.ts): it must never read as a resize, which
+      // the instant-span test of `#diffAndEmit` could when it straddles other weekends.
+      for (const { taskId, start, end } of shifts) this.#applyPatch(taskId, { start, end }, true);
       return next;
     }, true);
-  }
-
-  /**
-   * Apply one cascade shift. A cascade shift is DEFINITIONALLY a pure move — `computeCascade`
-   * preserves the task's working-hours duration (`end = addWorkingHours(start, duration)`) and
-   * never touches progress — so it must emit ONLY `task:moved`, never `task:resized`. It can't
-   * go through `#diffAndEmit`, whose resize detection is INSTANT-span based (end − start ns):
-   * a shift whose new position straddles a different number of weekends/holidays than the old
-   * one changes the instant span while preserving the working-hours duration, which would make
-   * `#diffAndEmit` fire a spurious `task:resized` on what is logically a move (review finding).
-   * `onTaskChange` still fires (it is a change).
-   */
-  #applyCascadeShift({ taskId: id, start, end }: CascadeShift): void {
-    const prev = this.#taskStore.get(id)!; // cascade only names tasks that exist
-    const next = this.#taskStore.update(id, { start, end });
-    this.#recordOps([{ kind: 'task-update', id, prev, next }]);
-    this.#emit('task:moved', next, prev.start); // a shift is always strictly later (cascade.ts), so no same-instant guard
-    this.#changed(next, prev);
   }
 
   #diffAndEmit(prev: Task, next: Task, source?: 'undo' | 'redo'): void {
@@ -1722,20 +1694,6 @@ class Gantt implements GanttInstance {
   }
 
   // --- Private: guards ---------------------------------------------------------------------
-
-  #checkProgress(progress: number, method: string): void {
-    if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
-      throw new Error(`gantt.${method}: invalid progress (${progress}) — must be in [0, 1]`);
-    }
-  }
-
-  #checkDuration(duration: number, method: string): void {
-    if (!Number.isFinite(duration) || duration < 0) {
-      throw new Error(
-        `gantt.${method}: invalid duration (${duration}) — must be a finite number >= 0`,
-      );
-    }
-  }
 
   #requireTask(id: TaskId, method: string): Task {
     const task = this.#taskStore.get(id);

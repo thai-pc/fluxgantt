@@ -1,0 +1,26 @@
+---
+'@fluxgantt/core': minor
+---
+
+BREAKING: more input that used to be stored silently now throws, before anything is written.
+
+- `addTask`, `createGantt({ tasks })` and imports throw on: an `id` already in use (`addTask` used
+  to replace the task), a `progress` outside `[0, 1]` or not finite, a `duration` that is negative,
+  not finite or over 100,000 working hours, and a `parent` chain that leads back to the task.
+  Migration: progress is a fraction, not a percentage; use `updateTask` to change an existing task.
+- `updateTask` and `resizeTask` throw on a `duration` over 100,000 hours; `updateTask` also on a
+  `parent` that would create a cycle.
+- `linkTasks` and `createGantt({ dependencies })` throw when an end names a task that does not exist
+  (the critical path and auto-scheduling already failed on it) and on a `lag` that is not finite or
+  over 100,000 hours either way.
+- `importJson` / `importCsv` throw `IoValidationError` on a `duration` or `lag` over that bound.
+
+Still accepted: `end` before `start` (reported by `detectConflicts` as `invalid-span`), a `parent`
+that does not exist, and far-future dates.
+
+Beta: `TaskStore` (`add`, `update`, constructor) applies the same task checks, including dates, and
+`DependencyStore` (`link`) rejects a bad `lag`. `restore()` still bypasses them.
+
+Some error messages are shorter or different (match on behaviour, not text): among them
+`computeCriticalPath()` on an empty chart, the dependency cycle and duplicate messages, and the
+missing-`Temporal` message.

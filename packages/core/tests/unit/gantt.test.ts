@@ -882,7 +882,7 @@ describe('computeCriticalPath()', () => {
 
   it('empty task set throws a clear message', () => {
     const gantt = createGantt({});
-    expect(() => gantt.computeCriticalPath()).toThrow(/no tasks/);
+    expect(() => gantt.computeCriticalPath()).toThrow(/tasks must not be empty/);
   });
 
   it('propagates errors thrown by the underlying pure function (not swallowed) — e.g. an invalid task with end before start and no explicit duration', () => {

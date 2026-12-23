@@ -163,7 +163,7 @@ export function workingHoursMeter(
     const day = dayOf(t);
     const base = before.get(day.toString());
     if (base === undefined)
-      throw new RangeError(`working-hours meter: ${day} is outside the table`);
+      throw new RangeError(`${day} is outside the meter`);
     return base + workingNsUpTo(day, t.epochNanoseconds, cal, holidays, api);
   };
   return (from, to) => Number(at(to) - at(from)) / Number(NS_PER_HOUR);
@@ -253,7 +253,7 @@ function hoursToNs(hours: number): bigint {
 function assertProgress(guard: number): void {
   if (guard > 1_000_000) {
     throw new Error(
-      'working-calendar: exceeded max iteration guard — empty workingDays/Hours, or huge duration/lag?',
+      'exceeded max iteration guard — empty workingDays/Hours, or huge duration/lag?',
     );
   }
 }

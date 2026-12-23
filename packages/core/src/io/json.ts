@@ -17,6 +17,7 @@ import type {
   ImportLimits,
   ImportResult,
 } from './types.js';
+import { MAX_CPM_HOURS } from '../compute/dependency-math.js';
 import {
   DEPENDENCY_TYPES,
   TASK_KINDS,
@@ -181,7 +182,7 @@ function validateAndBuildTasks(rawTasksIn: unknown, limits: ImportLimits): TaskI
     // `check` (handed the value and its error path).
     const optional = <T>(key: string, check: (value: unknown, at: string) => T): T | undefined =>
       raw[key] === undefined ? undefined : check(raw[key], `${path}.${key}`);
-    const duration = optional('duration', (v, at) => assertFiniteNumber(v, at, { min: 0 }));
+    const duration = optional('duration', (v, at) => assertFiniteNumber(v, at, { min: 0, max: MAX_CPM_HOURS }));
     const priority = optional('priority', assertFiniteNumber);
     const parent =
       raw.parent === null ? undefined : optional('parent', (v, at) => assertNonEmptyString(v, at, limits.maxIdLength));
@@ -263,7 +264,10 @@ function validateAndBuildDependencies(rawDepsIn: unknown, limits: ImportLimits):
     const from = assertNonEmptyString(raw.from, `${path}.from`, limits.maxIdLength);
     const to = assertNonEmptyString(raw.to, `${path}.to`, limits.maxIdLength);
     const type = assertOneOf(raw.type, DEPENDENCY_TYPES, `${path}.type`);
-    const lag = raw.lag === undefined ? undefined : assertFiniteNumber(raw.lag, `${path}.lag`);
+    const lag =
+      raw.lag === undefined
+        ? undefined
+        : assertFiniteNumber(raw.lag, `${path}.lag`, { min: -MAX_CPM_HOURS, max: MAX_CPM_HOURS });
 
     result.push({
       from: toTaskId(from),

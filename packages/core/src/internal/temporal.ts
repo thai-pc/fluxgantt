@@ -11,8 +11,7 @@ export function getTemporal(): TemporalApi {
   const t = (globalThis as { Temporal?: TemporalApi }).Temporal;
   if (!t) {
     throw new Error(
-      '@fluxgantt/core: Temporal API is not available. Use native Temporal or set ' +
-        'globalThis.Temporal from @js-temporal/polyfill.',
+      'Temporal is not available: set globalThis.Temporal (e.g. from @js-temporal/polyfill).',
     );
   }
   return t;

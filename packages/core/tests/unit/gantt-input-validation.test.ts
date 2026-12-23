@@ -1,12 +1,14 @@
-// Bad input is rejected BEFORE the first write: unparseable dates in `addTask` / `createGantt`,
-// out-of-range numbers in `updateTask`, and a history entry whose dates stopped parsing.
+// Bad input is rejected BEFORE the first write: unparseable dates, out-of-range numbers, taken ids,
+// parent cycles and bad dependencies, and a history entry whose dates stopped parsing.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { createGantt } from '../helpers/create-gantt.js';
 import type { GanttConfig } from '../../src/gantt.js';
 import { getInternal } from '../../src/gantt-internal.js';
 import type { TaskInput, TaskPatch } from '../../src/store/index.js';
-import { toTaskId } from '../../src/types.js';
+import { toTaskId, type Task } from '../../src/types.js';
+import { TaskStore, DependencyStore } from '../../src/store/index.js';
+import { importCsv, importJson, IoValidationError } from '../../src/io/index.js';
 import { getTemporal } from '../../src/internal/temporal.js';
 import { createRecorder } from '../helpers/event-log.js';
 
@@ -115,17 +117,11 @@ describe('updateTask validates progress and duration', () => {
     expect(g.updateTask(id('a'), { duration: undefined } as unknown as TaskPatch).duration).toBeUndefined();
   });
 
-  it('does not block a rename of a task stored with a bad number', () => {
-    const { g } = make({ tasks: [task('a', { progress: NaN })] });
-    expect(g.updateTask(id('a'), { name: 'n' }).name).toBe('n');
-    expect(g.updateTask(id('a'), { progress: 0.5 }).progress).toBe(0.5);
-  });
-
   it('property: it either writes an in-range number or changes nothing', () => {
     fc.assert(
       fc.property(fc.constantFrom('progress' as const, 'duration' as const), fc.double(), (field, value) => {
         const w = make();
-        const max = field === 'progress' ? 1 : Number.MAX_VALUE;
+        const max = field === 'progress' ? 1 : 100_000;
         if (value >= 0 && value <= max) {
           expect(w.g.updateTask(id('a'), { [field]: value })[field]).toBe(value);
         } else {
@@ -187,5 +183,94 @@ describe('history grouping', () => {
     expect(g.duplicateTask()).toEqual([]);
     expect(g.canUndo()).toBe(false);
     expect(rec.log).toEqual([]);
+  });
+});
+
+describe('values no schedule can hold are rejected on insert', () => {
+  it.each([
+    { progress: NaN },
+    { progress: 7 },
+    { progress: -1 },
+    { duration: -1 },
+    { duration: NaN },
+    { duration: Infinity },
+    { duration: 100_001 },
+  ])('addTask, createGantt and the store reject %o', (extra) => {
+    const w = make();
+    expectUntouched(w, () => w.g.addTask(task('x', extra)));
+    expect(() => createGantt({ tasks: [task('x', extra)] })).toThrow();
+    expect(() => new TaskStore().add(task('x', extra))).toThrow();
+    expect(() => new TaskStore([{ ...task('x', extra), createdAt: new Date(), updatedAt: new Date() } as Task])).toThrow();
+  });
+
+  it('a taken id is rejected, so the existing task survives', () => {
+    const w = make();
+    expectUntouched(w, () => w.g.addTask(task('a', { name: 'overwrite' })));
+    expect(() => createGantt({ tasks: [task('a'), task('a')] })).toThrow(/duplicate task id/);
+  });
+
+  it('end before start, a missing parent and a missing duration stay accepted', () => {
+    const { g } = make();
+    expect(() => g.addTask(task('x', { end: '2026-01-01', parent: id('nope') }))).not.toThrow();
+  });
+
+  it('a duration that would walk the calendar for minutes is refused before the walk', () => {
+    const w = make();
+    expectUntouched(w, () => w.g.resizeTask(id('a'), 1e12));
+    expectUntouched(w, () => w.g.updateTask(id('a'), { duration: 1e12 }));
+  });
+});
+
+describe('parent cycles', () => {
+  const chain = () => make({ tasks: [task('a'), task('b', { parent: id('a') }), task('c', { parent: id('b') })] });
+
+  it('rejects self-parenting and a loop through descendants', () => {
+    const w = chain();
+    expectUntouched(w, () => w.g.updateTask(id('a'), { parent: id('a') }));
+    expectUntouched(w, () => w.g.updateTask(id('a'), { parent: id('c') }));
+    expectUntouched(w, () => w.g.addTask(task('s', { parent: id('s') })));
+  });
+
+  it('rejects a loop closed by the last task of a child-first load', () => {
+    expect(() =>
+      createGantt({ tasks: [task('a', { parent: id('b') }), task('b', { parent: id('a') })] }),
+    ).toThrow(/cyclic parent/);
+  });
+});
+
+describe('dependencies', () => {
+  it.each([NaN, Infinity, -Infinity, 100_001, -100_001])('rejects lag %s', (lag) => {
+    const w = make();
+    expectUntouched(w, () => w.g.linkTasks(id('a'), id('b'), 'FS', lag));
+    const dependencies = [{ from: id('a'), to: id('b'), type: 'FS' as const, lag }];
+    expect(() => createGantt({ tasks: [task('a'), task('b')], dependencies })).toThrow(/lag/);
+    expect(() => new DependencyStore().link(id('a'), id('b'), 'FS', { lag })).toThrow(/lag/);
+  });
+
+  it('rejects an endpoint that does not exist', () => {
+    const w = make();
+    expectUntouched(w, () => w.g.linkTasks(id('a'), id('zz')));
+    expectUntouched(w, () => w.g.linkTasks(id('zz'), id('a')));
+    for (const [from, to] of [['a', 'zz'], ['zz', 'a']] as const) {
+      expect(() =>
+        createGantt({ tasks: [task('a')], dependencies: [{ from: id(from), to: id(to), type: 'FS' }] }),
+      ).toThrow(/task not found/);
+    }
+  });
+});
+
+describe('import bounds', () => {
+  const tasks = [task('a'), task('b')];
+  it.each([
+    { tasks: [task('a', { duration: 100_001 })] },
+    { tasks, dependencies: [{ from: 'a', to: 'b', type: 'FS', lag: 100_001 }] },
+    { tasks, dependencies: [{ from: 'a', to: 'b', type: 'FS', lag: -100_001 }] },
+  ])('importJson rejects %#', (bundle) => {
+    expect(() => importJson(bundle)).toThrow(IoValidationError);
+  });
+
+  it('importCsv rejects an over-long duration', () => {
+    const csv = 'id,name,start,end,progress,type,duration\na,a,2026-01-05,2026-01-06,0,task,100001';
+    expect(() => importCsv(csv)).toThrow(IoValidationError);
   });
 });

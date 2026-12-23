@@ -46,11 +46,15 @@ describe('TaskStore children index vs brute force', () => {
         const store = new TaskStore();
         for (const op of ops) {
           const id = 'id' in op ? ids[op.id]! : ids[0]!;
-          if (op.k === 'add') {
-            // The store allows re-adding an id (Map.set semantics): keep that path covered.
-            store.add({ ...base, id, ...(op.parent === null ? {} : { parent: ids[op.parent]! }) });
-          } else if (op.k === 'reparent') {
-            if (store.has(id)) store.update(id, { parent: op.parent === null ? (undefined as never) : ids[op.parent]! });
+          if (op.k === 'add' || op.k === 'reparent') {
+            const parent = op.parent === null ? (undefined as never) : ids[op.parent]!;
+            try {
+              if (op.k === 'add') store.add({ ...base, id, ...(op.parent === null ? {} : { parent }) });
+              else if (store.has(id)) store.update(id, { parent });
+            } catch (e) {
+              // A taken id or a parent cycle is rejected; the index must stay intact either way.
+              expect(String(e)).toMatch(/duplicate task id|cyclic parent chain/);
+            }
           } else if (op.k === 'restore') {
             store.restore(mk(id, op.parent));
           } else if (op.k === 'remove') {
@@ -97,7 +101,7 @@ describe('TaskStore children index vs brute force', () => {
     const store = new TaskStore();
     store.add({ ...base, id: ids[0]! });
     store.add({ ...base, id: ids[1]!, parent: ids[0]! });
-    store.update(ids[0]!, { parent: ids[1]! });
+    store.restore({ ...store.get(ids[0]!)!, parent: ids[1]! }); // `update` rejects a cycle
     store.remove(ids[0]!);
     expect(store.size).toBe(0);
   });

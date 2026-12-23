@@ -1,7 +1,9 @@
 // TaskStore — reactive task collection (spec §5.1 State Layer, §7.2 Task Operations).
 // Headless: state + logic only, no rendering. Reactivity via signals.
 import { signal, type ReadonlySignal } from '../signals.js';
-import { toTaskId, type Task, type TaskId } from '../types.js';
+import { toTaskId, type DateInput, type Task, type TaskId } from '../types.js';
+import { normalizeDate } from '../compute/working-calendar.js';
+import { validateTaskDuration } from '../compute/dependency-math.js';
 
 /** Input to create a task: omits store-generated fields; `id` is optional (auto when absent). */
 export type TaskInput = Omit<Task, 'id' | 'createdAt' | 'updatedAt'> & { id?: TaskId };
@@ -10,6 +12,16 @@ export type TaskInput = Omit<Task, 'id' | 'createdAt' | 'updatedAt'> & { id?: Ta
 export type TaskPatch = Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt'>>;
 
 const newTaskId = (): TaskId => toTaskId(`task-${globalThis.crypto.randomUUID()}`);
+
+/** @internal Shared with `Gantt.setProgress`. */
+export function checkProgress(progress: number): void {
+  if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
+    throw new Error(`invalid progress (${progress}): must be in [0, 1]`);
+  }
+}
+
+/** Whether a date parses does not depend on the zone, so any one will do. */
+const parse = (date: DateInput) => normalizeDate(date, 'UTC');
 
 /**
  * Reactive store of tasks. Prefer the `GanttInstance` methods; direct use is for headless tooling.
@@ -28,7 +40,7 @@ export class TaskStore {
 
   constructor(initial?: readonly Task[]) {
     if (initial) {
-      for (const t of initial) this.#put({ ...t });
+      for (const t of initial) this.#insert({ ...t });
     }
   }
 
@@ -48,19 +60,27 @@ export class TaskStore {
 
   // --- Mutations -----------------------------------------------------------
 
+  /** Throws, before writing, on a taken `id` and on any value `update` rejects. */
   add(input: TaskInput): Task {
     const now = new Date();
     const id = input.id ?? newTaskId();
     const task: Task = { ...input, id, createdAt: now, updatedAt: now };
-    this.#put(task);
+    this.#insert(task);
     this.#bump();
     return task;
   }
 
+  /**
+   * Throws, before writing, if the resulting task has a `start`/`end` that does not parse, a
+   * `progress` outside `[0, 1]`, a `duration` that is negative, not finite or
+   * over 100,000 hours, or a `parent` chain leading back to itself. A `parent` that does not exist
+   * and an `end` before `start` are accepted.
+   */
   update(id: TaskId, patch: TaskPatch): Task {
     const current = this.#tasks.get(id);
     if (!current) throw new Error(`TaskStore.update: task ${id} not found`);
     const next: Task = { ...current, ...patch, id, createdAt: current.createdAt, updatedAt: new Date() };
+    this.#check(next);
     this.#put(next);
     this.#bump();
     return next;
@@ -160,6 +180,27 @@ export class TaskStore {
   }
 
   // --- Internal ------------------------------------------------------------
+
+  #insert(task: Task): void {
+    const { id } = task;
+    if (this.#tasks.has(id)) throw new Error(`duplicate task id "${id}"`);
+    this.#check(task);
+    this.#put(task);
+  }
+
+  #check({ id, start, end, progress, parent, duration }: Task): void {
+    parse(start);
+    parse(end);
+    if (progress !== undefined) checkProgress(progress);
+    validateTaskDuration({ id, duration } as Task, 'TaskStore');
+    // A cycle through `id` needs `id` to have a child already, or to be its own parent. The walk
+    // is bounded in case `restore()` planted another cycle.
+    if (parent === id || this.#kids.get(id)?.size) {
+      let p = parent;
+      for (let n = this.#tasks.size; p && p !== id && n--; ) p = this.#tasks.get(p)?.parent;
+      if (p === id) throw new Error(`task ${id}: cyclic parent chain`);
+    }
+  }
 
   /** Insert or replace a task, keeping the parent index and insertion position in step. */
   #put(task: Task): void {

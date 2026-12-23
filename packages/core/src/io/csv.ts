@@ -17,6 +17,7 @@ import type {
   ImportCsvResult,
   ImportLimits,
 } from './types.js';
+import { MAX_CPM_HOURS } from '../compute/dependency-math.js';
 import {
   TASK_KINDS,
   assertFiniteNumber,
@@ -217,7 +218,7 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
     );
     const type = assertOneOf(get('type'), TASK_KINDS, `${path}.type`);
 
-    const duration = optional('duration', (v, at) => assertFiniteNumber(Number(v), at, { min: 0 }));
+    const duration = optional('duration', (v, at) => assertFiniteNumber(Number(v), at, { min: 0, max: MAX_CPM_HOURS }));
     const parent = optional('parent', (v, at) => assertNonEmptyString(v, at, limits.maxIdLength));
     const notes = optional('notes', (v, at) => assertString(v, at, limits.maxStringLength));
     const color = optional('color', (v, at) => validateColor(v, at, limits.maxStringLength));
