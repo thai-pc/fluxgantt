@@ -148,14 +148,13 @@ export function computeCriticalPath(
   for (const id of [...sorted].reverse()) {
     const predDuration = duration.get(id)!;
     const succs = successors.get(id) ?? [];
-    const finalLf =
-      succs.length === 0
-        ? projectEnd
-        : succs
-            .map((dep) =>
-              latestFinishFromSucc(predDuration, dep.to, ls, lf, dep.type, dep.lag ?? 0, calendar),
-            )
-            .reduce((acc, candidate) => earlierOf(acc, candidate));
+    // Capped at projectEnd: an SS/SF successor bounds the predecessor's START, so on its own it
+    // would allow a finish after the project ends.
+    const finalLf = succs
+      .map((dep) =>
+        latestFinishFromSucc(predDuration, dep.to, ls, lf, dep.type, dep.lag ?? 0, calendar),
+      )
+      .reduce(earlierOf, projectEnd);
 
     lf.set(id, finalLf);
     ls.set(id, subtractWorkingHours(finalLf, predDuration, calendar));
