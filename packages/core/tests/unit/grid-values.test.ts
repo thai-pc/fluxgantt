@@ -61,7 +61,11 @@ describe('built-in columns', () => {
   });
 
   it('clamps progress and tolerates a non-finite one', () => {
-    const { row } = setup([t('a', { progress: 7 }), t('b', { progress: NaN })]);
+    const { row, internal } = setup([t('a'), t('b')]);
+    // `createGantt` rejects these values; the column still guards against them.
+    for (const [id, progress] of [['a', 7], ['b', NaN]] as const) {
+      internal.tasks.restore({ ...internal.tasks.get(toTaskId(id))!, progress });
+    }
     expect(row('a')[4]).toBe('100%');
     expect(row('b')[4]).toBe('0%');
   });
@@ -132,7 +136,7 @@ describe('outliers and bad dates do not poison the duration column', () => {
     const { internal, values, cols } = setup([t('a'), t('b'), t('c')], {}, [{ id: 'name' }, { id: 'duration' }], 'hours');
     const good = internal.tasks.get(toTaskId('a'))!;
     const bad = { ...internal.tasks.get(toTaskId('b'))!, start: 'not-a-date' as never };
-    internal.tasks.add({ ...bad, id: toTaskId('bad') } as never);
+    internal.tasks.restore({ ...bad, id: toTaskId('bad') });
     expect(values.raw(bad, cols)[1]).toBe('');
     expect(values.raw(good, cols)[1]).toBe('32');
     // `createGantt` rejects a bad date, so break a host-owned `Date` after it was stored.

@@ -8,6 +8,7 @@ import {
   type DependencyType,
   type TaskId,
 } from '../types.js';
+import { validateDependencyLag } from '../compute/dependency-math.js';
 
 /**
  * Options for `DependencyStore.link`.
@@ -69,20 +70,24 @@ export class DependencyStore {
 
   // --- Mutations -----------------------------------------------------------
 
-  /** Create a `from → to` link. Throws on a self-link, a duplicate pair, or a cycle. */
+  /**
+   * Create a `from → to` link. Throws on a self-link, a duplicate pair, a cycle, a `type` other
+   * than FS, SS, FF or SF, or a `lag` that is not finite or over 100,000 hours either way. The
+   * store does not know which tasks exist.
+   */
   link(
     from: TaskId,
     to: TaskId,
     type: DependencyType = 'FS',
     options: LinkOptions = {},
   ): Dependency {
-    this.#reject(from, to);
+    const dep: Dependency = { id: newDependencyId(), from, to, type, lag: options.lag ?? 0 };
+    this.#reject(dep);
     if (!options.allowCycle && this.#canReach(to, from)) {
       throw new DependencyLinkError(
-        `DependencyStore.link: link ${from} → ${to} would create a cycle`,
+        `link ${from} → ${to} would create a cycle`,
       );
     }
-    const dep: Dependency = { id: newDependencyId(), from, to, type, lag: options.lag ?? 0 };
     this.#put(dep);
     this.#bump();
     return dep;
@@ -109,7 +114,6 @@ export class DependencyStore {
     const made: Dependency[] = [];
     try {
       for (const { from, to, type, lag } of inputs) {
-        this.#reject(from, to);
         const dep: Dependency = {
           id: newDependencyId(),
           from,
@@ -117,6 +121,7 @@ export class DependencyStore {
           type: type ?? 'FS',
           lag: lag ?? 0,
         };
+        this.#reject(dep);
         this.#put(dep);
         made.push(dep);
       }
@@ -142,7 +147,7 @@ export class DependencyStore {
         let bad = inputs[0]!;
         for (const d of inputs) if (cycle.has(d.from) && cycle.has(d.to)) bad = d;
         throw new DependencyLinkError(
-          `DependencyStore.link: link ${bad.from} → ${bad.to} would create a cycle`,
+          `link ${bad.from} → ${bad.to} would create a cycle`,
         );
       }
     } catch (e) {
@@ -267,12 +272,16 @@ export class DependencyStore {
 
   // --- Internal ------------------------------------------------------------
 
-  #reject(from: TaskId, to: TaskId): void {
+  #reject(dep: Dependency): void {
+    const { from, to, type } = dep;
+    // Exactly FS, SS, FF and SF.
+    if (!/^[FS]{2}$/.test(type)) throw new Error(`unknown dependency type "${type}"`);
+    validateDependencyLag(dep, 'DependencyStore');
     if (from === to) {
-      throw new DependencyLinkError(`DependencyStore.link: cannot self-link task ${from}`);
+      throw new DependencyLinkError(`cannot self-link task ${from}`);
     }
     if (this.#out.get(from)?.has(to)) {
-      throw new DependencyLinkError(`DependencyStore.link: link ${from} → ${to} already exists`);
+      throw new DependencyLinkError(`link ${from} → ${to} already exists`);
     }
   }
 

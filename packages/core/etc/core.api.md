@@ -383,7 +383,6 @@ export interface GanttInstance {
     getTasks(): Task[];
     getViewMode(): ViewMode;
     isCollapsed(id: TaskId): boolean;
-    // (undocumented)
     linkTasks(from: TaskId, to: TaskId, type?: DependencyType, lag?: number): Dependency;
     // (undocumented)
     moveTask(id: TaskId, newStart: DateInput): Task;
@@ -719,7 +718,6 @@ export interface TaskSchedule {
 // @beta
 export class TaskStore {
     constructor(initial?: readonly Task[]);
-    // (undocumented)
     add(input: TaskInput): Task;
     // (undocumented)
     all(): Task[];
@@ -743,7 +741,6 @@ export class TaskStore {
     get size(): number;
     // @internal
     subtree(id: TaskId): TaskId[];
-    // (undocumented)
     update(id: TaskId, patch: TaskPatch): Task;
 }
 

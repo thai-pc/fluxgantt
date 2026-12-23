@@ -76,7 +76,7 @@ describe('load and validate', () => {
       plan([task('a', { end: '2026-01-05T17:00[Asia/Tokyo]' })]),
       /expected YYYY/,
     ],
-    ['huge duration', plan([task('a', { duration: 1e9 })]), /working hours/],
+    ['huge duration', plan([task('a', { duration: 20_000 })]), /working hours/],
     [
       'huge lag',
       plan([task('a'), task('b')], [{ from: 'a', to: 'b', type: 'FS', lag: 1e9 }]),

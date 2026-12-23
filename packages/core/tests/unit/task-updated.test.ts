@@ -171,8 +171,8 @@ describe('task:updated: never fires for', () => {
     gantt.addTask(t('n', '2026-01-05T09:00', '2026-01-05T17:00'));
     gantt.duplicateTask(id('a'));
     gantt.removeTask(id('c'));
-    gantt.linkTasks(id('a'), id('c'), 'SS');
-    gantt.unlinkTasks(id('a'), id('c'));
+    gantt.linkTasks(id('a'), id('n'), 'SS');
+    gantt.unlinkTasks(id('a'), id('n'));
     gantt.select(id('a'));
     expect(events).toEqual([]);
     const json = gantt.exportJson();

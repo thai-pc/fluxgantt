@@ -42,7 +42,7 @@ describe('MCP server', () => {
     const client = await connect();
     const engine = await client.callTool({ name: 'compute_critical_path', arguments: {} });
     expect(engine.isError).toBe(true);
-    expect(textOf(engine)).toMatch(/no tasks/);
+    expect(textOf(engine)).toMatch(/tasks must not be empty/);
     for (const args of [
       { format: 'json', data: PLAN, path: '/etc/passwd' },
       { format: 'json', data: 'x'.repeat(1_000_001) },

@@ -118,18 +118,18 @@ are tracked report-only:
 
 | What you compose | gzip |
 |---|---|
-| `createGantt()` — headless engine only | **<!--sz:hello.2-->7.35<!--/sz--> KiB** |
-| `+ withIo` | <!--sz:io.2-->12.38<!--/sz--> KiB |
-| `+ withRender` — a painted chart | <!--sz:render.2-->14.49<!--/sz--> KiB |
-| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->19.16<!--/sz--> KiB** |
-| `+ withRender + withTheme` | <!--sz:theme.2-->15.16<!--/sz--> KiB |
-| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->20.58<!--/sz--> KiB |
-| Every capability composed | <!--sz:kitchen.2-->23.85<!--/sz--> KiB |
+| `createGantt()` — headless engine only | **<!--sz:hello.2-->8.37<!--/sz--> KiB** |
+| `+ withIo` | <!--sz:io.2-->13.41<!--/sz--> KiB |
+| `+ withRender` — a painted chart | <!--sz:render.2-->15.89<!--/sz--> KiB |
+| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->21.41<!--/sz--> KiB** |
+| `+ withRender + withTheme` | <!--sz:theme.2-->16.57<!--/sz--> KiB |
+| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->22.88<!--/sz--> KiB |
+| Every capability composed | <!--sz:kitchen.2-->26.12<!--/sz--> KiB |
 
 **These figures exclude the Temporal polyfill.** Core reads `globalThis.Temporal` and ships no
 polyfill. Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**
 (`0.5.1` with its `jsbi` dependency, minified), so on those runtimes add that to every row above
-(an editable chart is then ~65 KiB). Runtimes with native Temporal pay nothing.
+(an editable chart is then ~67 KiB). Runtimes with native Temporal pay nothing.
 The install is shown in the setup section above.
 
 Required host CSS: **none** — every visual property is written inline with a `--fg-*` token

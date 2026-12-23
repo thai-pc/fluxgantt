@@ -3,14 +3,14 @@
     "name": "Hello world (createGantt only, tree-shaken, gzip)",
     "path": "size-limit/hello-world.js",
     "config": "size-limit/hello-world.esbuild-config.mjs",
-    "limit": "8.25 KiB",
+    "limit": "8.5 KiB",
     "gzip": true
   },
   {
     "name": "Base + withRender + withInteraction (editable chart, gzip)",
     "path": "size-limit/with-render-interaction.js",
     "config": "size-limit/with-render-interaction.esbuild-config.mjs",
-    "limit": "21.25 KiB",
+    "limit": "21.5 KiB",
     "gzip": true
   },
   {

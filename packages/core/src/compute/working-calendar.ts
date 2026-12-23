@@ -55,6 +55,7 @@ export function addWorkingHours(start: DateInput, hours: number, cal: WorkingCal
   let cur = normalize(start, cal.timezone, api);
   let remaining = hoursToNs(hours);
   if (remaining === 0n) return cur;
+  assertCanWork(cal, api);
 
   const holidays = holidaySet(cal, api);
   let guard = 0;
@@ -89,6 +90,7 @@ export function subtractWorkingHours(start: DateInput, hours: number, cal: Worki
   let cur = normalize(start, cal.timezone, api);
   let remaining = hoursToNs(hours);
   if (remaining === 0n) return cur;
+  assertCanWork(cal, api);
 
   const holidays = holidaySet(cal, api);
   let guard = 0;
@@ -163,7 +165,7 @@ export function workingHoursMeter(
     const day = dayOf(t);
     const base = before.get(day.toString());
     if (base === undefined)
-      throw new RangeError(`working-hours meter: ${day} is outside the table`);
+      throw new RangeError(`${day} is outside the meter`);
     return base + workingNsUpTo(day, t.epochNanoseconds, cal, holidays, api);
   };
   return (from, to) => Number(at(to) - at(from)) / Number(NS_PER_HOUR);
@@ -215,12 +217,31 @@ export function windowsFor(
     .sort((a, b) => api.ZonedDateTime.compare(a.start, b.start));
 }
 
+/** Throws on a time zone, "HH:MM" or holiday that does not parse. A calendar with no working time
+ *  passes: a chart still renders with one. */
+export function checkCalendar(cal: WorkingCalendar): void {
+  const api = getTemporal();
+  holidaySet(cal, api);
+  windowsFor(normalize('2000-01-03', cal.timezone, api).toPlainDate(), cal, api);
+}
+
+/** Without a working day and a window, the walk would take a million days to give up. */
+function assertCanWork(cal: WorkingCalendar, api: T): void {
+  if (
+    !cal.workingDays.some((day) => WEEKDAYS.includes(day)) ||
+    !windowsFor(api.PlainDate.from('2000-01-03'), cal, api).length
+  ) {
+    assertProgress(Infinity);
+  }
+}
+
 export function parseTime(hhmm: string, api: T): Temporal.PlainTime {
   const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
   if (!m || m[1] === undefined || m[2] === undefined) {
     throw new Error(`invalid workingHours (expected "HH:MM"): ${hhmm}`);
   }
-  return api.PlainTime.from({ hour: Number(m[1]), minute: Number(m[2]) });
+  // The default overflow clamps: "24:00" would read as 23:00.
+  return api.PlainTime.from({ hour: Number(m[1]), minute: Number(m[2]) }, { overflow: 'reject' });
 }
 
 /** `day` at wall-clock `time` ("00:00" = start of day, "23:59:59.999999999" = end) in `tz`. */
@@ -253,7 +274,7 @@ function hoursToNs(hours: number): bigint {
 function assertProgress(guard: number): void {
   if (guard > 1_000_000) {
     throw new Error(
-      'working-calendar: exceeded max iteration guard — empty workingDays/Hours, or huge duration/lag?',
+      'exceeded max iteration guard — empty workingDays/Hours, or huge duration/lag?',
     );
   }
 }

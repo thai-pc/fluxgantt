@@ -153,7 +153,9 @@ describe('a failing write changes nothing', () => {
   describe('duplicateTask', () => {
     const withBadLast = () => {
       const m = make();
-      m.g.addTask({ ...t('bad', '2026-01-05T09:00', '2026-01-06T17:00'), duration: Infinity });
+      // `addTask` rejects the value, so plant it past validation.
+      const added = m.g.addTask(t('bad', '2026-01-05T09:00', '2026-01-06T17:00'));
+      getInternal(m.g).tasks.restore({ ...added, duration: Infinity });
       m.rec.clear();
       return m;
     };
