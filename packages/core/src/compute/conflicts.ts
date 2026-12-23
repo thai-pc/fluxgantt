@@ -4,7 +4,7 @@
 // rollup. Per-edge, O(T + D); needs no topological sort, so a cycle never makes it throw or loop.
 import type { Temporal } from '@js-temporal/polyfill';
 import { normalizeDate } from './working-calendar.js';
-import { differenceInWorkingHoursFast } from './working-hours-fast.js';
+import { differenceInWorkingHoursFast } from './working-calendar.js';
 import {
   validateTaskDuration,
   validateDependencyLag,

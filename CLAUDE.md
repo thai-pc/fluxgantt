@@ -31,10 +31,10 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
 
    | Fixture | Tier | Measured (B / KiB) | Limit |
    |---|---|---|---|
-   | `createGantt()` only (hello world) | **hard** | 8570 / 8.37 | 8.5 KiB |
-   | `+ withRender + withInteraction` | **hard** | 21923 / 21.41 | 21.5 KiB |
-   | kitchen sink (io + render + interaction) | **hard** | 26742 / 26.12 | 26.25 KiB |
-   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40258 / 39.31 | 41.5 KiB |
+   | `createGantt()` only (hello world) | **hard** | 9246 / 9.03 | 9.25 KiB |
+   | `+ withRender + withInteraction` | **hard** | 22566 / 22.04 | 22.25 KiB |
+   | kitchen sink (io + render + interaction) | **hard** | 27425 / 26.78 | 27 KiB |
+   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40496 / 39.55 | 41.5 KiB |
    | `+ withIo` | soft | 13525 / 13.21 | 14 KiB |
    | `+ withRender` | soft | 16048 / 15.67 | 15 KiB |
    | `+ withRender + withTheme` | soft | 16742 / 16.35 | 16 KiB |
@@ -73,6 +73,8 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
    Decision log: 2026-12-23 (owner decision): "Base + withRender + withInteraction" raised 21.25 -> 21.5 KiB (21760 -> 22016 B). Reason: correctness (input validation). Measured 21746 B before and 21796 B after rejecting an empty task id and an unknown dependency type (+50 B), 36 B over the old limit; 220 B left. No other limit moved. Hello world is 8441 B (7 B left), so the `constraint.date`, no-working-time calendar and calendar/time-zone checks are not in.
 
    Decision log: 2026-12-23 (owner decision): hello world raised 8.25 -> 8.5 KiB (8448 -> 8704 B). Reason: correctness (input validation: constraint dates, calendar time zone / hours / holidays, calendars with no working time). Measured 8441 B before and 8570 B after (+129 B), 122 B over the old limit; 134 B left. No other limit moved. The other hard gates after the same change: `+ withRender + withInteraction` 21923 (93 B left), kitchen sink 26742 (138 B), everything 40258 (2238 B).
+
+   Decision log: 2026-12-23 (owner decision): hello world raised 8.5 -> 9.25 KiB (9472 B), "Base + withRender + withInteraction" 21.5 -> 22.25 KiB (22784 B), kitchen sink 26.25 -> 27 KiB (27648 B). Reason: security (a few huge lags or dates centuries apart froze the page: working-hour arithmetic walked one day at a time). Skipping whole weeks moves the closed form that only the conflict detector had into `working-calendar.ts`. Measured 8560 -> 9246, 21855 -> 22566, 26783 -> 27425 and everything 40361 -> 40496 (gzip bytes), leaving 226 / 218 / 223 B; the everything limit is unchanged.
 
    Decision log: 2026-11 re-base: 9 / 19.5 / 24 KiB -> 8.25 / 21.25 / 26.25 KiB (hello world was tightened, the other two loosened). Arithmetic: 7526 B x 1.10 = 8279 B -> 8.25 KiB (8448 B, +12.2%); 19616 B x 1.10 = 21578 B -> 21.25 KiB (21760 B, +10.9%); 24421 B x 1.10 = 26863 B -> 26.25 KiB (26880 B, +10.1%).
 
