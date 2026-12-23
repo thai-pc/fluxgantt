@@ -143,7 +143,7 @@ jobs:
         # Only ~/.npm (content-addressed, integrity-checked tarballs), never node_modules: every
         # install still resolves from scratch, so the clean room stays clean. The generated copies
         # have no lockfile, hence the key on the example manifests.
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
           key: stackblitz-npm-${{ runner.os }}-${{ hashFiles('examples/plain-html-demo/package.json', 'examples/react-vite-demo/package.json', 'examples/vue-vite-demo/package.json', 'tooling/stackblitz-templates/headless/package.json') }}
