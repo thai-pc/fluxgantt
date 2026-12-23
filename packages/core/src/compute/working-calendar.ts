@@ -50,69 +50,58 @@ export function isHoliday(date: DateInput, cal: WorkingCalendar): boolean {
 
 /** Add `hours` working hours from `start`, skipping off-hours/weekends/holidays. */
 export function addWorkingHours(start: DateInput, hours: number, cal: WorkingCalendar): ZDT {
-  const api = getTemporal();
-  if (hours < 0) return subtractWorkingHours(start, -hours, cal);
-  let cur = normalize(start, cal.timezone, api);
-  let remaining = hoursToNs(hours);
-  if (remaining === 0n) return cur;
-  assertCanWork(cal, api);
-
-  const holidays = holidaySet(cal, api);
-  let guard = 0;
-  while (remaining > 0n) {
-    assertProgress(++guard);
-    const day = cur.toPlainDate();
-    if (!isWorkingPlainDate(day, cal, holidays)) {
-      cur = dayAt(day.add({ days: 1 }), cal.timezone, '00:00', api);
-      continue;
-    }
-    const windows = windowsFor(day, cal, api);
-    const w = windows.find((win) => api.ZonedDateTime.compare(cur, win.end) < 0);
-    if (!w) {
-      cur = dayAt(day.add({ days: 1 }), cal.timezone, '00:00', api);
-      continue;
-    }
-    if (api.ZonedDateTime.compare(cur, w.start) < 0) cur = w.start;
-    const avail = w.end.epochNanoseconds - cur.epochNanoseconds;
-    const step = avail < remaining ? avail : remaining;
-    cur = api.Instant.fromEpochNanoseconds(cur.epochNanoseconds + step).toZonedDateTimeISO(
-      cal.timezone,
-    );
-    remaining -= step;
-  }
-  return cur;
+  return walk(start, hours, cal, 1);
 }
 
 /** Subtract `hours` working hours from `start` (going backwards). */
 export function subtractWorkingHours(start: DateInput, hours: number, cal: WorkingCalendar): ZDT {
+  return walk(start, -hours, cal, -1);
+}
+
+/** Moves `signed` working hours from `start`; `zeroDir` only matters for the public name called. */
+function walk(start: DateInput, signed: number, cal: WorkingCalendar, zeroDir: 1 | -1): ZDT {
   const api = getTemporal();
-  if (hours < 0) return addWorkingHours(start, -hours, cal);
+  const dir = signed < 0 ? -1 : signed > 0 ? 1 : zeroDir;
   let cur = normalize(start, cal.timezone, api);
-  let remaining = hoursToNs(hours);
+  let remaining = hoursToNs(Math.abs(signed));
   if (remaining === 0n) return cur;
   assertCanWork(cal, api);
 
   const holidays = holidaySet(cal, api);
+  const weekNs = nominalDayNs(cal, api) * BigInt(new Set(cal.workingDays.filter((d) => WEEKDAYS.includes(d))).size);
+  const edge = dir > 0 ? '00:00' : '23:59:59.999999999';
+  const dayFrom = (day: PlainDate, n: number): ZDT => dayAt(day.add({ days: dir * n }), cal.timezone, edge, api);
   let guard = 0;
+  let atEdge = false; // `cur` is where the walk enters a day, so whole weeks can be skipped from here
   while (remaining > 0n) {
     assertProgress(++guard);
     const day = cur.toPlainDate();
-    if (!isWorkingPlainDate(day, cal, holidays)) {
-      cur = dayAt(day.subtract({ days: 1 }), cal.timezone, '23:59:59.999999999', api);
+    // Day by day, a few huge lags or far-apart dates froze the page. Leaves at least a week to walk.
+    if (atEdge && remaining > 2n * weekNs) {
+      const weeks = Number(remaining / weekNs) - 1;
+      if (weeks > MAX_SKIP_WEEKS) assertProgress(Infinity);
+      const first = dir > 0 ? day : day.subtract({ days: weeks * 7 - 1 });
+      remaining -= wholeWeeksNs(first, weeks, cal, holidays, api);
+      cur = dayFrom(day, weeks * 7);
       continue;
     }
-    const windows = windowsFor(day, cal, api);
-    const w = [...windows].reverse().find((win) => api.ZonedDateTime.compare(win.start, cur) < 0);
-    if (!w) {
-      cur = dayAt(day.subtract({ days: 1 }), cal.timezone, '23:59:59.999999999', api);
-      continue;
-    }
-    if (api.ZonedDateTime.compare(cur, w.end) > 0) cur = w.end;
-    const avail = cur.epochNanoseconds - w.start.epochNanoseconds;
-    const step = avail < remaining ? avail : remaining;
-    cur = api.Instant.fromEpochNanoseconds(cur.epochNanoseconds - step).toZonedDateTimeISO(
-      cal.timezone,
+    const windows = isWorkingPlainDate(day, cal, holidays) ? windowsFor(day, cal, api) : [];
+    const w = (dir > 0 ? windows : windows.reverse()).find(
+      (win) => dir * api.ZonedDateTime.compare(cur, dir > 0 ? win.end : win.start) < 0,
     );
+    atEdge = !w;
+    if (!w) {
+      cur = dayFrom(day, 1);
+      continue;
+    }
+    const from = dir > 0 ? w.start : w.end;
+    if (dir * api.ZonedDateTime.compare(cur, from) < 0) cur = from;
+    const to = dir > 0 ? w.end : w.start;
+    const avail = BigInt(dir) * (to.epochNanoseconds - cur.epochNanoseconds);
+    const step = avail < remaining ? avail : remaining;
+    cur = api.Instant.fromEpochNanoseconds(
+      cur.epochNanoseconds + BigInt(dir) * step,
+    ).toZonedDateTimeISO(cal.timezone);
     remaining -= step;
   }
   return cur;
@@ -152,8 +141,12 @@ export function workingHoursMeter(
   const holidays = holidaySet(cal, api);
   const dayOf = (t: ZDT): PlainDate =>
     t.withTimeZone(cal.timezone).toPlainDate().withCalendar('iso8601');
-  const before = new Map<string, bigint>();
   const last = dayOf(hi);
+  // A per-day table over centuries takes seconds to build: measure each reading directly instead.
+  if (dayOf(lo).until(last, { largestUnit: 'days' }).days > MAX_METER_DAYS) {
+    return (from, to) => differenceInWorkingHoursFast(from, to, cal);
+  }
+  const before = new Map<string, bigint>();
   let total = 0n;
   let guard = 0;
   for (let day = dayOf(lo); api.PlainDate.compare(day, last) <= 0; day = day.add({ days: 1 })) {
@@ -172,6 +165,9 @@ export function workingHoursMeter(
 }
 
 // --- Internal (exported for sibling compute modules only; NOT re-exported by the barrel) ----
+
+const MAX_METER_DAYS = 20_000; // ~55 years
+const MAX_SKIP_WEEKS = 100_000; // ~1900 years: past this the input is broken, not a plan
 
 const WEEKDAYS: readonly WeekdayCode[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -300,3 +296,123 @@ function parseString(s: string, tz: string, api: T): ZDT {
   }
   return api.PlainDateTime.from(s).toZonedDateTime(tz);
 }
+
+/**
+ * Working hours from `from` to `to` (positive if `to` is after `from`, negative otherwise).
+ *
+ * Cost is independent of the gap length for zones without DST and O(DST transitions in range)
+ * otherwise: the two edge days and the leftover days are walked one by one, and the whole weeks
+ * in between are computed in closed form (weekly working hours, minus the working hours of the
+ * holidays inside the block, plus the real-vs-nominal window length on days that contain a
+ * UTC-offset transition). The result is identical to a day-by-day walk.
+ */
+export function differenceInWorkingHoursFast(
+  from: DateInput,
+  to: DateInput,
+  cal: WorkingCalendar,
+): number {
+  const api = getTemporal();
+  const a = normalize(from, cal.timezone, api);
+  const b = normalize(to, cal.timezone, api);
+  const cmp = api.ZonedDateTime.compare(a, b);
+  if (cmp === 0) return 0;
+  const lo = cmp < 0 ? a : b;
+  const hi = cmp < 0 ? b : a;
+
+  const holidays = holidaySet(cal, api);
+  let totalNs = 0n;
+  // A window clipped to [lo, hi] is its clip at `hi` minus its clip at `lo`.
+  const walk = (day: PlainDate): void => {
+    totalNs +=
+      workingNsUpTo(day, hi.epochNanoseconds, cal, holidays, api) -
+      workingNsUpTo(day, lo.epochNanoseconds, cal, holidays, api);
+  };
+
+  const loDay = lo.toPlainDate();
+  const hiDay = hi.toPlainDate();
+  walk(loDay);
+  if (api.PlainDate.compare(loDay, hiDay) < 0) {
+    walk(hiDay);
+    const interior = loDay.until(hiDay, { largestUnit: 'days' }).days - 1;
+    const first = loDay.add({ days: 1 });
+    const rem = interior % 7;
+    for (let i = 0; i < rem; i++) walk(first.add({ days: i }));
+    const weeks = (interior - rem) / 7;
+    if (weeks > 0) {
+      totalNs += wholeWeeksNs(first.add({ days: rem }), weeks, cal, holidays, api);
+    }
+  }
+  const hours = Number(totalNs) / Number(NS_PER_HOUR);
+  return cmp < 0 ? hours : -hours;
+}
+
+/** Working ns of one day's windows, overlaps counted once (as the walk in `walk` consumes them). */
+function unionNs(day: PlainDate, cal: WorkingCalendar, api: T): bigint {
+  let ns = 0n;
+  let done: bigint | undefined;
+  for (const w of windowsFor(day, cal, api)) {
+    const end = w.end.epochNanoseconds;
+    let from = w.start.epochNanoseconds;
+    if (done !== undefined && done > from) from = done;
+    if (end > from) {
+      ns += end - from;
+      done = end;
+    }
+  }
+  return ns;
+}
+
+/** Nominal (wall-clock) working nanoseconds of one working day, ignoring any offset change. */
+function nominalDayNs(cal: WorkingCalendar, api: T): bigint {
+  return unionNs(api.PlainDate.from('2000-01-03'), { ...cal, timezone: 'UTC' }, api);
+}
+
+/**
+ * Working nanoseconds of `weeks` whole 7-day blocks starting at `start` (every day fully inside
+ * the measured interval). Exact: see `differenceInWorkingHours`.
+ */
+function wholeWeeksNs(
+  start: PlainDate,
+  weeks: number,
+  cal: WorkingCalendar,
+  holidays: Set<string>,
+  api: T,
+): bigint {
+  const dayNs = nominalDayNs(cal, api);
+  const workingWeekdays = new Set<number>();
+  for (let d = 1; d <= 7; d++) {
+    if (cal.workingDays.includes(weekdayCode(d))) workingWeekdays.add(d);
+  }
+  const days = weeks * 7;
+  const end = start.add({ days });
+  const inBlock = (d: PlainDate): boolean =>
+    api.PlainDate.compare(d, start) >= 0 && api.PlainDate.compare(d, end) < 0;
+  let total = BigInt(weeks) * BigInt(workingWeekdays.size) * dayNs;
+
+  // Holidays that fall on a working weekday inside the block contribute nothing.
+  for (const h of holidays) {
+    const d = api.PlainDate.from(h);
+    if (inBlock(d) && workingWeekdays.has(d.dayOfWeek)) total -= dayNs;
+  }
+
+  // Days containing an offset transition: real window length vs nominal.
+  const startZdt = dayAt(start, cal.timezone, '00:00', api);
+  const endZdt = dayAt(end, cal.timezone, '00:00', api);
+  const seen = new Set<string>();
+  let z = startZdt;
+  for (;;) {
+    const tr = z.getTimeZoneTransition('next');
+    if (tr === null || api.ZonedDateTime.compare(tr, endZdt) >= 0) break;
+    z = tr;
+    const before = tr.subtract({ nanoseconds: 1 }).withTimeZone(cal.timezone).toPlainDate();
+    for (const d of [before, tr.toPlainDate()]) {
+      const key = d.toString();
+      if (seen.has(key) || !inBlock(d)) continue;
+      seen.add(key);
+      if (!isWorkingPlainDate(d, cal, holidays)) continue;
+      total += unionNs(d, cal, api) - dayNs;
+    }
+  }
+  return total;
+}
+

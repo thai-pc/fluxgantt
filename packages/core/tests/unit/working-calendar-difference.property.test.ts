@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { Temporal } from '@js-temporal/polyfill';
-import { differenceInWorkingHoursFast as differenceInWorkingHours } from '../../src/compute/working-hours-fast.js';
+import { differenceInWorkingHoursFast as differenceInWorkingHours } from '../../src/compute/working-calendar.js';
 import type { WeekdayCode, WorkingCalendar } from '../../src/types.js';
 
 const CODES: WeekdayCode[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
