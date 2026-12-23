@@ -6,10 +6,15 @@ import { createGantt } from '../helpers/create-gantt.js';
 import type { GanttConfig } from '../../src/gantt.js';
 import { getInternal } from '../../src/gantt-internal.js';
 import type { TaskInput, TaskPatch } from '../../src/store/index.js';
-import { toTaskId, type Task } from '../../src/types.js';
+import { toTaskId, type Task, type TaskConstraint, type WorkingCalendar } from '../../src/types.js';
 import { TaskStore, DependencyStore } from '../../src/store/index.js';
 import { importCsv, importJson, IoValidationError } from '../../src/io/index.js';
 import { getTemporal } from '../../src/internal/temporal.js';
+import {
+  addWorkingHours,
+  subtractWorkingHours,
+  DEFAULT_CALENDAR,
+} from '../../src/compute/working-calendar.js';
 import { createRecorder } from '../helpers/event-log.js';
 
 const id = toTaskId;
@@ -295,4 +300,66 @@ describe('import bounds', () => {
     const csv = 'id,name,start,end,progress,type,duration\na,a,2026-01-05,2026-01-06,0,task,100001';
     expect(() => importCsv(csv)).toThrow(IoValidationError);
   });
+});
+
+describe('constraint dates', () => {
+  const DATED = [
+    'must-start-on',
+    'must-finish-on',
+    'start-no-earlier-than',
+    'start-no-later-than',
+    'finish-no-earlier-than',
+    'finish-no-later-than',
+  ] as const;
+
+  it.each(DATED)('%s rejects a date that does not parse, or is missing', (kind) => {
+    for (const date of ['garbage', '2026-02-30', new Date(NaN), undefined]) {
+      const constraint = { kind, date } as TaskConstraint;
+      const w = make();
+      expectUntouched(w, () => w.g.addTask(task('x', { constraint })));
+      expectUntouched(w, () => w.g.updateTask(id('a'), { constraint }));
+      expect(() => createGantt({ tasks: [task('x', { constraint })] })).toThrow();
+      expect(() => new TaskStore().add(task('x', { constraint }))).toThrow();
+    }
+  });
+
+  it.each([
+    { kind: 'asap' },
+    { kind: 'alap' },
+    ...DATED.map((kind) => ({ kind, date: '2026-03-04' })),
+  ] as TaskConstraint[])('accepts %o', (constraint) => {
+    expect(() => make().g.addTask(task('x', { constraint }))).not.toThrow();
+  });
+});
+
+describe('calendars', () => {
+  const calendar = (extra: Partial<WorkingCalendar>): WorkingCalendar => ({ ...DEFAULT_CALENDAR, ...extra });
+
+  it.each<[string, Partial<WorkingCalendar>]>([
+    ['time zone', { timezone: 'Mars/Olympus' }],
+    ['start time', { workingHours: [{ start: '9:00', end: '17:00' }] }],
+    ['end time', { workingHours: [{ start: '09:00', end: '25:00' }] }],
+    ['end of day written as 24:00', { workingHours: [{ start: '09:00', end: '24:00' }] }],
+    ['minute', { workingHours: [{ start: '09:60', end: '17:00' }] }],
+    ['holiday', { holidays: ['not-a-day'] }],
+    ['holiday Date', { holidays: [new Date(NaN)] }],
+  ])('createGantt rejects a bad %s', (_, extra) => {
+    expect(() => createGantt({ calendar: calendar(extra) })).toThrow();
+  });
+
+  it.each<[string, Partial<WorkingCalendar>]>([
+    ['no working day', { workingDays: [] }],
+    ['unknown day names', { workingDays: ['MON'] as unknown as WorkingCalendar['workingDays'] }],
+    ['no window', { workingHours: [] }],
+    ['an empty window', { workingHours: [{ start: '09:00', end: '09:00' }] }],
+  ])('%s: the chart is created, scheduling fails at once', (_, extra) => {
+    const cal = calendar(extra);
+    const w = make({ calendar: cal, tasks: [task('a')] });
+    const from = '2026-03-02T09:00';
+    expect(() => addWorkingHours(from, 1, cal)).toThrow(/empty workingDays/);
+    expect(() => subtractWorkingHours(from, 1, cal)).toThrow(/empty workingDays/);
+    expect(() => addWorkingHours(from, -1, cal)).toThrow(/empty workingDays/);
+    expect(() => addWorkingHours(from, 0, cal)).not.toThrow();
+    expectUntouched(w, () => w.g.resizeTask(id('a'), 8));
+  }, 2000);
 });

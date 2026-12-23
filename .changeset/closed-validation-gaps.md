@@ -17,6 +17,13 @@ BREAKING: more input that used to be stored silently now throws, before anything
 - `linkTasks` and `createGantt({ dependencies })` throw on a dependency `type` other than `FS`,
   `SS`, `FF` or `SF`.
 - `importJson` / `importCsv` throw `IoValidationError` on a `duration` or `lag` over that bound.
+- `addTask`, `updateTask`, `createGantt({ tasks })` and `TaskStore` throw on a dated `constraint`
+  whose `date` is missing or does not parse.
+- `createGantt({ calendar })` throws on a time zone, `"HH:MM"` or holiday that does not parse,
+  instead of at first use. A calendar with no working time is still accepted, and scheduling over it
+  now fails at once rather than after walking a million days.
+- An out-of-range working hour or minute now throws. It used to be clamped, so `"24:00"` was read
+  as `23:00`; end a day at `"23:59"` instead.
 
 Still accepted: `end` before `start` (reported by `detectConflicts` as `invalid-span`), a `parent`
 that does not exist, and far-future dates.

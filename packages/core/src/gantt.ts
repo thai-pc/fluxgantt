@@ -29,6 +29,7 @@ import {
   normalizeDate,
   differenceInWorkingHours,
   addWorkingHours,
+  checkCalendar,
 } from './compute/working-calendar.js';
 import { computeCriticalPath as computeCriticalPathFn } from './compute/critical-path.js';
 import { computeCascade } from './compute/cascade.js';
@@ -74,7 +75,9 @@ export interface GanttConfig {
   readonly dependencies?: readonly DependencyInput[];
 
   /** Default `DEFAULT_CALENDAR` (`compute/working-calendar.js`). Immutable for the life of
-   *  the instance in v1 — no `setCalendar()`. */
+   *  the instance in v1 — no `setCalendar()`. A time zone, "HH:MM" or holiday that does not parse
+   *  throws here. A calendar with no working time is accepted and the chart renders; scheduling
+   *  over it throws. */
   readonly calendar?: WorkingCalendar;
 
   /** Passed straight through to the renderer's `SvgRendererOptions.viewMode` on
@@ -796,6 +799,7 @@ class Gantt implements GanttInstance {
       );
     }
     this.#historyLimit = config.historyLimit ?? DEFAULT_HISTORY_LIMIT;
+    if (config.calendar) checkCalendar(config.calendar);
 
     // May throw (duplicate id / self-link / duplicate pair / cycle) — construction fails
     // atomically; no partial state is observable (the whole `createGantt()` call throws, no

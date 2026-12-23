@@ -188,9 +188,11 @@ export class TaskStore {
     this.#put(task);
   }
 
-  #check({ id, start, end, progress, parent, duration }: Task): void {
+  #check({ id, start, end, progress, parent, duration, constraint }: Task): void {
     parse(start);
     parse(end);
+    // Every kind but `asap` / `alap` carries a date.
+    if (constraint && !constraint.kind.startsWith('a')) parse((constraint as { date: DateInput }).date);
     if (progress !== undefined) checkProgress(progress);
     validateTaskDuration({ id, duration } as Task, 'TaskStore');
     // A cycle through `id` needs `id` to have a child already, or to be its own parent. The walk
