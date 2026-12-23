@@ -24,7 +24,8 @@ const NS_PER_DAY = 86_400_000_000_000;
  * Validates a whole candidate plan (before anything is written). Besides references and dates it
  * bounds CPU. The engine walks the calendar day by day (task durations, lags, the durations again
  * for non-FS links, and once across the whole plan), and measures the gap of each violated link at
- * roughly 1/100 of that cost per day. Those days are estimated and capped.
+ * roughly 1/100 of that cost per day. Those days are estimated, weighted by the windows per day and
+ * capped.
  */
 export function assertPlan(
   tasks: readonly PlanTask[],
@@ -89,6 +90,8 @@ export function assertPlan(
     cost += (Math.max(0, from.end - to.start) + lagDays) / 100;
   }
   if (tasks.length > 0) cost += last - first;
+  // Each day walked is priced per working window: eight windows a day ran several times longer.
+  cost *= calendar.workingHours.length;
 
   if (cost > MAX_COST_DAYS) {
     throw new Error(

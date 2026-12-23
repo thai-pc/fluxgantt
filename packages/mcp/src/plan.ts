@@ -25,6 +25,7 @@ import {
 import { instantOf, toCalendar } from './calendar.js';
 import { assertPlan, type PlanTask } from './checks.js';
 import { IMPORT_LIMITS } from './limits.js';
+import { HIDDEN_CHARS, ID_PATTERN } from './schemas.js';
 import type {
   AddTaskInput,
   LinkInput,
@@ -48,8 +49,26 @@ function build(input: ValidateInput): Plan {
     input.format === 'json'
       ? importJson(input.data, options)
       : { ...importCsv(input.data, options), dependencies: [] };
+  assertVisible(data.tasks, 'tasks');
+  assertVisible(data.dependencies, 'dependencies');
   assertPlan(data.tasks, data.dependencies, calendar);
   return open(data.tasks, data.dependencies, calendar, input.schedulingMode);
+}
+
+const ID_KEYS = new Set(['id', 'parent', 'from', 'to']);
+
+/** Loaded text (`meta` keys and values included) reaches the model through `get_plan`. */
+function assertVisible(value: unknown, path: string, key = ''): void {
+  if (typeof value === 'string') {
+    if (HIDDEN_CHARS.test(value) || (ID_KEYS.has(key) && !ID_PATTERN.test(value))) {
+      throw new Error(`${path}: must not contain control or invisible characters`);
+    }
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [k, v] of Object.entries(value)) {
+      if (HIDDEN_CHARS.test(k)) throw new Error(`${path}: a key holds control or invisible characters`);
+      assertVisible(v, `${path}.${k.slice(0, 40)}`, k);
+    }
+  }
 }
 
 /** `createGantt` rejects duplicate ids, duplicate or self links and dependency cycles. */
@@ -151,7 +170,7 @@ export class PlanSession {
     const probe = { ...draft, id: taskId ?? toTaskId('\u0000new') };
     this.#check([...gantt.getTasks(), probe]);
     const computedEnd = end ?? this.#endAfter(input.start, duration ?? 0);
-    return this.#view(gantt.addTask({ ...draft, end: computedEnd } as TaskInput));
+    return this.#view(this.#commit(() => gantt.addTask({ ...draft, end: computedEnd } as TaskInput)));
   }
 
   updateTask(input: UpdateTaskInput) {
@@ -189,7 +208,7 @@ export class PlanSession {
         }
       }
     }
-    return this.#view(gantt.updateTask(task.id, patch as TaskPatch));
+    return this.#view(this.#commit(() => gantt.updateTask(task.id, patch as TaskPatch)));
   }
 
   removeTask(id: string) {
@@ -208,7 +227,7 @@ export class PlanSession {
       ...gantt.getDependencies(),
       { from, to, type: input.type, lag: input.lag },
     ]);
-    return gantt.linkTasks(from, to, input.type, input.lag);
+    return this.#commit(() => gantt.linkTasks(from, to, input.type, input.lag));
   }
 
   unlink(input: { from: string; to: string }) {
@@ -252,7 +271,9 @@ export class PlanSession {
   }
 
   redo() {
-    return { redone: this.#plan.gantt.redo(), ...this.#counts(this.#plan) };
+    // A write that `#commit` rejected is still on the redo stack.
+    const redone = this.#commit(() => this.#plan.gantt.redo());
+    return { redone, ...this.#counts(this.#plan) };
   }
 
   export(format: 'json' | 'csv'): string {
@@ -266,6 +287,21 @@ export class PlanSession {
   #check(tasks: readonly PlanTask[], dependencies?: readonly DependencyInput[]): void {
     const { gantt, calendar } = this.#plan;
     assertPlan(tasks, dependencies ?? gantt.getDependencies(), calendar);
+  }
+
+  /**
+   * Runs one write and checks what it actually stored: cascades and derived durations are not in the
+   * draft `#check` saw, and a plan that fails the checks would refuse every later write.
+   */
+  #commit<T>(write: () => T): T {
+    const result = write();
+    try {
+      this.#check(this.#plan.gantt.getTasks());
+    } catch (error) {
+      this.#plan.gantt.undo();
+      throw error;
+    }
+    return result;
   }
 
   /** `start` plus working hours. Checked, so a computed date cannot leave the accepted window. */
