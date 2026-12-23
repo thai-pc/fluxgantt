@@ -390,9 +390,11 @@ function wholeWeeksNs(
   let total = BigInt(weeks) * BigInt(workingWeekdays.size) * dayNs;
 
   // Holidays that fall on a working weekday inside the block contribute nothing.
+  // ISO strings sort by date: only the holidays inside the block are worth parsing.
+  const lo = start.toString();
+  const hi = end.toString();
   for (const h of holidays) {
-    const d = api.PlainDate.from(h);
-    if (inBlock(d) && workingWeekdays.has(d.dayOfWeek)) total -= dayNs;
+    if (h >= lo && h < hi && workingWeekdays.has(api.PlainDate.from(h).dayOfWeek)) total -= dayNs;
   }
 
   // Days containing an offset transition: real window length vs nominal.
