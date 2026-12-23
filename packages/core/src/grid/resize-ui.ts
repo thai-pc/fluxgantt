@@ -20,7 +20,7 @@ const FINE_STEP = 2;
  * The guide is `position:fixed` on the container: inside a host ancestor with `transform`, `filter` or
  * `contain: paint` it is drawn offset (the commit is still correct).
  */
-export function beginDrag(env: ResizeEnv, start: PointerEvent, id: string): void {
+export function beginDrag(env: ResizeEnv, start: PointerEvent, id: string, early: readonly Event[] = []): void {
   const col = env.view().cols.find((c) => c.id === id);
   if (env.nav.stop || !col || col.minWidth === col.maxWidth) return; // one drag at a time
   // Growing is "toward the chart": rightward, or leftward when mirrored.
@@ -78,6 +78,10 @@ export function beginDrag(env: ResizeEnv, start: PointerEvent, id: string): void
   ];
   env.nav.stop = () => end(false);
   for (const [t, f] of table) window.addEventListener(t, f, true);
+  for (const e of early) {
+    if (!env.nav.stop) break; // the drag already ended
+    table.find(([t]) => t === e.type)?.[1](e);
+  }
 }
 
 /** Focuses a row (`[role=row]` of the real grid, not a pinned clone): the first, or the roving one. From a header

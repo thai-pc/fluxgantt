@@ -63,6 +63,9 @@ const STYLE =
 /** Events a sizer keeps from the chart layer's listeners (selection, drag, edit hooks, pan). */
 const SWALLOW = ['pointerdown', 'pointermove', 'pointerup', 'click', 'dblclick', 'contextmenu'] as const;
 
+/** What can end or move a press before the drag chunk has loaded (`keydown`: Escape). */
+const EARLY = ['pointermove', 'pointerup', 'pointercancel', 'keydown'] as const;
+
 export const headerOf = (t: EventTarget | null): HTMLElement | null =>
   t instanceof Element ? t.closest<HTMLElement>('[role=columnheader]') : null;
 
@@ -113,7 +116,14 @@ export function gridPaint(env: ResizeEnv, e: PaintEvent): void {
     s.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 || !ev.isPrimary) return;
       ev.preventDefault();
-      void env.ui().then((u) => u?.beginDrag(env, ev, c.id));
+      // Kept and replayed: on a slow load the whole drag can be over before `beginDrag` listens.
+      const early: Event[] = [];
+      const keep = (e: Event): void => void early.push(e);
+      for (const t of EARLY) window.addEventListener(t, keep, true);
+      void env.ui().then((u) => {
+        for (const t of EARLY) window.removeEventListener(t, keep, true);
+        u?.beginDrag(env, ev, c.id, early);
+      });
     });
     ov.append(s);
   });
