@@ -71,9 +71,9 @@ export class DependencyStore {
   // --- Mutations -----------------------------------------------------------
 
   /**
-   * Create a `from → to` link. Throws on a self-link, a duplicate pair, a cycle, or a `lag` that
-   * is not finite or over 100,000 hours either way. The store does not know which tasks exist, and
-   * does not check `type`.
+   * Create a `from → to` link. Throws on a self-link, a duplicate pair, a cycle, a `type` other
+   * than FS, SS, FF or SF, or a `lag` that is not finite or over 100,000 hours either way. The
+   * store does not know which tasks exist.
    */
   link(
     from: TaskId,
@@ -273,7 +273,9 @@ export class DependencyStore {
   // --- Internal ------------------------------------------------------------
 
   #reject(dep: Dependency): void {
-    const { from, to } = dep;
+    const { from, to, type } = dep;
+    // Exactly FS, SS, FF and SF.
+    if (!/^[FS]{2}$/.test(type)) throw new Error(`unknown dependency type "${type}"`);
     validateDependencyLag(dep, 'DependencyStore');
     if (from === to) {
       throw new DependencyLinkError(`cannot self-link task ${from}`);

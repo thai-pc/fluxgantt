@@ -209,6 +209,13 @@ describe('values no schedule can hold are rejected on insert', () => {
     expect(() => createGantt({ tasks: [task('a'), task('a')] })).toThrow(/duplicate task id/);
   });
 
+  it('an empty id is rejected', () => {
+    const w = make();
+    expectUntouched(w, () => w.g.addTask(task('x', { id: id('') })));
+    expect(() => createGantt({ tasks: [task('x', { id: id('') })] })).toThrow(/empty or duplicate task id/);
+    expect(() => new TaskStore().add(task('x', { id: id('') }))).toThrow(/empty or duplicate task id/);
+  });
+
   it('end before start, a missing parent and a missing duration stay accepted', () => {
     const { g } = make();
     expect(() => g.addTask(task('x', { end: '2026-01-01', parent: id('nope') }))).not.toThrow();
@@ -245,6 +252,21 @@ describe('dependencies', () => {
     const dependencies = [{ from: id('a'), to: id('b'), type: 'FS' as const, lag }];
     expect(() => createGantt({ tasks: [task('a'), task('b')], dependencies })).toThrow(/lag/);
     expect(() => new DependencyStore().link(id('a'), id('b'), 'FS', { lag })).toThrow(/lag/);
+  });
+
+  // A missing `type` is not in the list: it defaults to 'FS'.
+  it.each(['', 'fs', 'XX', 'FSS'])('rejects dependency type "%s"', (bad) => {
+    const type = bad as 'FS';
+    const w = make();
+    const dependencies = [{ from: id('a'), to: id('b'), type }];
+    expectUntouched(w, () => w.g.linkTasks(id('a'), id('b'), type));
+    expect(() => createGantt({ tasks: [task('a'), task('b')], dependencies })).toThrow(/unknown dependency type/);
+    expect(() => new DependencyStore().link(id('a'), id('b'), type)).toThrow(/unknown dependency type/);
+    expect(() => new DependencyStore().linkAll(dependencies)).toThrow(/unknown dependency type/);
+  });
+
+  it.each(['FS', 'SS', 'FF', 'SF'] as const)('accepts dependency type %s', (type) => {
+    expect(() => make().g.linkTasks(id('a'), id('b'), type)).not.toThrow();
   });
 
   it('rejects an endpoint that does not exist', () => {

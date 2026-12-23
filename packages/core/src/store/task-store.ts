@@ -183,7 +183,7 @@ export class TaskStore {
 
   #insert(task: Task): void {
     const { id } = task;
-    if (this.#tasks.has(id)) throw new Error(`duplicate task id "${id}"`);
+    if (!id || this.#tasks.has(id)) throw new Error(`empty or duplicate task id "${id}"`);
     this.#check(task);
     this.#put(task);
   }
