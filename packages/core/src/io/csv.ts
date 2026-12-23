@@ -155,7 +155,7 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
     );
   }
 
-  const rows = parseRfc4180(csv);
+  const rows = parseRfc4180(csv, limits.maxTaskCount);
   if (rows.length === 0) {
     throw new IoValidationError('csv has no header row', '$');
   }
@@ -248,7 +248,14 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
  * Hand-rolled RFC-4180 state machine — handles quoted fields with embedded
  * commas/quotes/newlines. Accepts both `\r\n` and bare `\n` row separators (lenient-in).
  */
-function parseRfc4180(csv: string): string[][] {
+function parseRfc4180(csv: string, maxTaskCount: number): string[][] {
+  // Checked while splitting: a file of bare newlines or commas ran out of memory before the row limit
+  // below was ever looked at.
+  const maxCells = Math.max(maxTaskCount * 20, 100_000);
+  let cells = 0;
+  const tooBig = (): never => {
+    throw new IoValidationError(`csv rows exceed maxTaskCount (${maxTaskCount}) or ${maxCells} cells`, '$');
+  };
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -280,6 +287,7 @@ function parseRfc4180(csv: string): string[][] {
       continue;
     }
     if (ch === ',') {
+      if (++cells > maxCells) tooBig();
       row.push(field);
       field = '';
       i += 1;
@@ -289,6 +297,7 @@ function parseRfc4180(csv: string): string[][] {
       row.push(field);
       field = '';
       rows.push(row);
+      if (rows.length > maxTaskCount + 1 || ++cells > maxCells) tooBig();
       row = [];
       i += ch === '\r' && csv[i + 1] === '\n' ? 2 : 1;
       continue;

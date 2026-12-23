@@ -425,3 +425,16 @@ describe('exportSvg — facade (gantt.ts)', () => {
     expect(() => gantt.exportSvg()).toThrow(/not mounted/);
   });
 });
+
+describe('exportSvg — characters XML forbids', () => {
+  it('stays parseable when a task name holds control characters', () => {
+    const tasks = [{ ...baseTasks[0]!, name: 'Line\u0000\u000b\u001f\uffffbreak' }];
+    const h = createSvgRenderer(container, { tasks, dependencies: [] });
+
+    const out = exportSvg(h.svg);
+
+    const doc = new DOMParser().parseFromString(out, 'image/svg+xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    expect(out).toContain('Linebreak');
+  });
+});

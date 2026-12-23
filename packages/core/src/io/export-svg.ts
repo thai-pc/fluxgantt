@@ -153,7 +153,10 @@ export function exportSvg(svg: SVGSVGElement, options?: ExportSvgOptions): strin
 
   // 8. Serialize + declare. `<title>` text and `task.name` text nodes are escaped
   //    automatically by XMLSerializer — a platform guarantee, not implemented here.
-  const xml = new XMLSerializer().serializeToString(clone);
+  // XMLSerializer writes characters XML 1.0 forbids as they are, and one in one task name made the
+  // whole file unreadable (and the PNG export fail).
+  // eslint-disable-next-line no-control-regex
+  const xml = new XMLSerializer().serializeToString(clone).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
   return `<?xml version="1.0" encoding="UTF-8"?>\n${xml}`;
 }
 

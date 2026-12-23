@@ -934,11 +934,11 @@ describe('computeGridColumns', () => {
     expect(cols.filter((c) => c.isToday)).toHaveLength(1);
   });
 
-  it('throws when the range exceeds MAX_GRID_COLUMNS (anti-DoS)', () => {
+  it('cuts the grid at MAX_GRID_COLUMNS instead of throwing (anti-DoS)', () => {
     const start = normalizeDate('2000-01-01T00:00', cal.timezone);
     const range = { start, end: start.add({ days: MAX_GRID_COLUMNS + 10 }) };
     const ts = createTimeScale(range, 'year', cal);
-    expect(() => computeGridColumns(ts, 'year', cal, 'en', now)).toThrow(/max column guard/);
+    expect(computeGridColumns(ts, 'year', cal, 'en', now)).toHaveLength(MAX_GRID_COLUMNS);
   });
 });
 

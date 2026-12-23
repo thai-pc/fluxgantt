@@ -697,12 +697,8 @@ export function computeGridColumns(
   let guard = 0;
 
   while (api.PlainDate.compare(cursor, endDate) <= 0) {
-    guard++;
-    if (guard > MAX_GRID_COLUMNS) {
-      throw new Error(
-        `computeGridColumns: exceeded max column guard (${MAX_GRID_COLUMNS}) — narrow options.timeRange or check for an out-of-range date`,
-      );
-    }
+    // Cut, not thrown: one far-future date must not take the whole chart (and a finished import) down.
+    if (++guard > MAX_GRID_COLUMNS) break;
     cols.push({
       x: timeScale.dateToX(cursor),
       width: timeScale.pixelsPerDay,

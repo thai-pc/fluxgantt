@@ -1822,23 +1822,11 @@ describe('canvas dimension guard', () => {
         task('end', '2069-01-01T00:00', '2069-01-02T00:00'), // ~25,200 days apart
       ];
 
-      let thrown: unknown;
-      try {
-        h.update({ tasks: wideTasks, dependencies: [] });
-      } catch (err) {
-        thrown = err;
-      }
-      // Confirms this is genuinely a DIFFERENT throw site than the dimension guard.
-      expect(thrown).toBeInstanceOf(Error);
-      expect(thrown).not.toBeInstanceOf(CanvasDimensionExceededError);
-      expect((thrown as Error).message).toMatch(/exceeded max column guard/);
-
-      // The regression this test targets: getTimeScale() must be rolled back too, not just
-      // canvas.height/currentInput — a throw that fires AFTER the dimension guard passes but
-      // BEFORE `state.timeScale` is committed must still leave every exposed piece of state
-      // untouched (spec §5.3, hardened).
-      expect(h.getTimeScale()).toBe(prevTimeScale);
-      expect(h.canvas.height).toBe(prevHeight);
+      // Past `MAX_GRID_COLUMNS` the grid is cut, not thrown: the update goes through.
+      h.update({ tasks: wideTasks, dependencies: [] });
+      expect(h.getTimeScale()).not.toBe(prevTimeScale);
+      expect(h.canvas.height).toBeGreaterThan(0);
+      expect(prevHeight).toBeGreaterThan(0);
     });
   });
 
