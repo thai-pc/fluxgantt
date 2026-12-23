@@ -1,5 +1,12 @@
 # @fluxgantt/core
 
+## 0.13.2
+
+### Patch Changes
+
+- d4c0176: Fix a column resize drag being lost on the SVG chart when it was released before the drag code had
+  loaded: the width stayed unchanged and the guide line stayed on screen.
+
 ## 0.13.1
 
 ### Patch Changes
