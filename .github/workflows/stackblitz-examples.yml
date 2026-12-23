@@ -120,7 +120,7 @@ jobs:
           done
           die "source_ref $SOURCE_REF is not a branch or tag of $GITHUB_REPOSITORY"
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.ref.outputs.ref }}
           path: src
@@ -137,7 +137,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/.nvmrc
 
@@ -209,7 +209,7 @@ jobs:
           node src/tooling/scripts/validate-stackblitz-artifact.mjs "$RUNNER_TEMP/sb/out"
           --expect-sha "$SHA" --expect-core "$CORE" --expect-react "$REACT" --expect-vue "$VUE"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: upload
         if: steps.decide.outputs.publish == 'true'
         with:
@@ -229,17 +229,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.generate.outputs.sha }}
           path: src
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/.nvmrc
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.generate.outputs.artifact-id }}
           path: ${{ runner.temp }}/dl
@@ -257,7 +257,7 @@ jobs:
       contents: write
     steps:
       - name: Check out the artifact validator (from this workflow's own commit)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: trusted
@@ -267,11 +267,11 @@ jobs:
             tooling/scripts/validate-stackblitz-artifact.mjs
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: trusted/.nvmrc
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           # By ID, not by name: only the upload made by `generate`.
           artifact-ids: ${{ needs.generate.outputs.artifact-id }}

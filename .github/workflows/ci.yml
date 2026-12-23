@@ -24,16 +24,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history: the API-changeset gate below diffs against the PR base (`base...HEAD`).
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.2.1
+          version: 10.34.10
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc so CI and local dev cannot drift. A bare `22` silently resolves to
           # the newest 22.x, which hid a real local breakage: `size-limit` declares
@@ -45,7 +45,7 @@ jobs:
           cache: pnpm
 
       - name: Install
-        # `--force` works around a pnpm 10.2.1 bug: `--frozen-lockfile` alone fails to link the
+        # `--force` works around a bug seen on pnpm 10.2.1: `--frozen-lockfile` alone fails to link the
         # platform-matching `@rolldown/binding-*` native addon (a vocs 2.x/rolldown transitive
         # dependency) even though it's pinned as an explicit, lockfile-resolved optionalDependency.
         run: pnpm install --frozen-lockfile --force
@@ -111,15 +111,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.2.1
+          version: 10.34.10
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -143,7 +143,7 @@ jobs:
         # Only ~/.npm (content-addressed, integrity-checked tarballs), never node_modules: every
         # install still resolves from scratch, so the clean room stays clean. The generated copies
         # have no lockfile, hence the key on the example manifests.
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.npm
           key: stackblitz-npm-${{ runner.os }}-${{ hashFiles('examples/plain-html-demo/package.json', 'examples/react-vite-demo/package.json', 'examples/vue-vite-demo/package.json', 'tooling/stackblitz-templates/headless/package.json') }}
@@ -155,13 +155,13 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.2.1
+          version: 10.34.10
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc so CI and local dev cannot drift. A bare `22` silently resolves to
           # the newest 22.x, which hid a real local breakage: `size-limit` declares
@@ -226,7 +226,7 @@ jobs:
         # Without this, a visual or a11y failure on the runner is a log line with no image to look
         # at — the diff/actual PNGs Playwright writes are the only way to judge a snapshot change.
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-artifacts
           path: |

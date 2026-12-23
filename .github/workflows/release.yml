@@ -11,29 +11,61 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write # commit version bumps + push tags
-  pull-requests: write # open/update the "Version Packages" PR
+  contents: read
 
 jobs:
-  release:
+  # Nothing is published from a commit that CI has not passed. Polling, not `on: workflow_run`,
+  # keeps `github.sha` on the pushed commit (changesets/action resets its branch to it) and keeps
+  # this run's event `push`, which stackblitz-examples.yml checks. A newer push cancels the older
+  # CI run, so this job then fails and the newer commit's Release does the work.
+  ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
     steps:
-      - uses: actions/checkout@v7
+      - name: Wait for CI to pass on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 3300))
+          while :; do
+            state="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json status,conclusion --jq '.[0] | if . == null then "missing" elif .status != "completed" then "running" else .conclusion end')" || state=unknown
+            case "$state" in
+              success) exit 0 ;;
+              missing | running | unknown) ;;
+              *) echo "::error::CI finished with '$state' on $GITHUB_SHA"; exit 1 ;;
+            esac
+            if (( SECONDS >= deadline )); then
+              echo "::error::CI has not passed on $GITHUB_SHA (last state: $state)"
+              exit 1
+            fi
+            sleep 30
+          done
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit version bumps + push tags
+      pull-requests: write # open/update the "Version Packages" PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # changesets diffs against the base branch to decide what changed, so it needs real
           # history — the default shallow clone makes `changeset version` misbehave.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.2.1
+          version: 10.34.10
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Same reasoning as ci.yml: read the pinned version from .nvmrc so CI and local dev
           # cannot drift.
           node-version-file: .nvmrc
-          cache: pnpm
+          # No `cache:` here: a cache written by any other master workflow would reach the publish.
           # REQUIRED for the publish to authenticate, and easy to omit because nothing fails
           # loudly without it. `changesets/action` v2 removed its own `.npmrc` handling (its
           # changelog points at Trusted Publishing, or at this option); `setup-node` writes the
@@ -44,7 +76,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install
-        # See ci.yml's Install step: `--force` works around a pnpm 10.2.1 bug where
+        # See ci.yml's Install step: `--force` works around a bug seen on pnpm 10.2.1 where
         # `--frozen-lockfile` alone fails to link the platform-matching `@rolldown/binding-*`
         # native addon.
         run: pnpm install --frozen-lockfile --force
@@ -65,7 +97,7 @@ jobs:
         # `refs/heads/v2` BRANCH (`git ls-remote` shows the branch and tags v2.0.0..v2.1.2, no
         # bare v2 tag). The usual "float on the major" convention does not apply when the `vN`
         # ref is a branch someone can force-push.
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           # `release` = `turbo run build && changeset publish` (root package.json). Building here
           # rather than in a prior step keeps the artefacts and the publish in one invocation, so
