@@ -5,7 +5,7 @@
   "description": "The Modern MIT-Licensed Gantt Chart Library \u2014 TypeScript-first, headless, framework-agnostic.",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@10.2.1",
+  "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=22.19.0"
   },
