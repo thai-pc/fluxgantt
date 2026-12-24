@@ -152,6 +152,32 @@ describe('computeCriticalPath — property-based invariants', () => {
     );
   });
 
+  it('progress only filters the critical set: finished tasks drop out, the schedule is unchanged', () => {
+    fc.assert(
+      fc.property(
+        graphArbitrary,
+        fc.array(fc.constantFrom(0, 0.5, 0.999, 1), { minLength: 7, maxLength: 7 }),
+        (spec, progress) => {
+          const { tasks, dependencies } = buildGraph(spec);
+          const base = computeCriticalPath(tasks, dependencies, cal);
+          const done = tasks.map((t, i) => ({ ...t, progress: progress[i]! }));
+          const result = computeCriticalPath(done, dependencies, cal);
+
+          expect(result.projectEnd.toString()).toBe(base.projectEnd.toString());
+          for (const t of done) {
+            const before = base.schedule.get(t.id)!;
+            const after = result.schedule.get(t.id)!;
+            expect(after.slackHours).toBe(before.slackHours);
+            expect(after.isCritical).toBe(before.isCritical && t.progress < 1);
+          }
+          expect(result.criticalTaskIds).toEqual(
+            done.filter((t) => t.progress < 1 && base.schedule.get(t.id)!.isCritical).map((t) => t.id),
+          );
+        },
+      ),
+    );
+  });
+
   it('projectEnd equals the latest earlyFinish in the schedule (recomputed independently)', () => {
     fc.assert(
       fc.property(graphArbitrary, (spec) => {

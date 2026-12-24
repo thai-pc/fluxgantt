@@ -110,7 +110,7 @@ export function createServer(session: PlanSession): McpServer {
     'compute_critical_path',
     {
       description:
-        'Critical path method: critical task ids, project end, and early/late dates and slack per task (paged). Ignores task constraints; summary tasks are scheduled like any task.',
+        'Critical path method: critical task ids, project end, and early/late dates and slack per task (paged). A finished task (progress 1) is never critical, whatever its slack. Ignores task constraints; summary tasks are scheduled like any task.',
       inputSchema: pageSchema,
       annotations: READ,
     },

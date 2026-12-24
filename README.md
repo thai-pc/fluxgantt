@@ -97,7 +97,7 @@ The StackBlitz links go live with the next release and return a 404 until then.
   Canvas fallback above 2000 tasks.
 - **Dependencies** — FS / SS / FF / SF, with lag/lead; cycles rejected.
 - **Hierarchy** — parent/child tasks, cascade remove, summary bars with rollup.
-- **Critical path** — CPM (`computeCriticalPath()`), distinguishable without color (dashed outline).
+- **Critical path** — CPM (`computeCriticalPath()`), distinguishable without color (dashed outline). Finished tasks (`progress` 1) are never marked critical.
 - **Interactions** — drag to move / resize / create dependency; keyboard navigation; opt-in cascade.
 - **Working calendar** — Temporal-based, DST-correct working-hours math.
 - **Theming** — `withTheme()` for light/dark switching over `--fg-*` design tokens.

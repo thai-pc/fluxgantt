@@ -108,13 +108,63 @@ describe('edits CPM cannot see', () => {
     expect(container.textContent).toContain('renamed');
   });
 
-  it('setProgress, and undo/redo of it', () => {
+  it('progress edits that stay below 100% do not recompute', () => {
     const gantt = mounted();
-    gantt.setProgress(id('a'), 1);
+    gantt.setProgress(id('a'), 0.999);
     gantt.undo();
     gantt.redo();
     expect(calls()).toBe(0);
     expect(painted()).toEqual(expected(gantt));
+  });
+});
+
+describe('progress crossing 100%', () => {
+  it('unmarks and announces, and so do undo and redo', () => {
+    const gantt = mounted();
+    const computed = vi.fn();
+    gantt.on('critical-path:computed', computed);
+
+    gantt.setProgress(id('a'), 1);
+    expect(calls()).toBe(1);
+    expect(painted()).toEqual(['c']);
+    expect(computed.mock.lastCall![0]).toEqual(['c']);
+
+    gantt.undo();
+    expect(painted()).toEqual(['a', 'c']);
+    expect(computed.mock.lastCall![0]).toEqual(['a', 'c']);
+
+    gantt.redo();
+    expect(painted()).toEqual(['c']);
+    expect(computed).toHaveBeenCalledTimes(3);
+  });
+
+  it('updateTask behaves like setProgress', () => {
+    const gantt = mounted();
+    gantt.updateTask(id('a'), { progress: 1 });
+    expect(painted()).toEqual(['c']);
+    gantt.updateTask(id('a'), { progress: 0.5 });
+    expect(painted()).toEqual(['a', 'c']);
+  });
+
+  it('a task with slack that finishes changes nothing and announces nothing', () => {
+    const gantt = mounted();
+    const computed = vi.fn();
+    gantt.on('critical-path:computed', computed);
+    gantt.setProgress(id('b'), 1);
+    expect(computed).not.toHaveBeenCalled();
+    expect(painted()).toEqual(['a', 'c']);
+  });
+
+  it('announces an empty set when the last critical task finishes, and drops the label', () => {
+    const gantt = mounted();
+    const computed = vi.fn();
+    gantt.on('critical-path:computed', computed);
+    gantt.setProgress(id('a'), 1);
+    gantt.setProgress(id('c'), 1);
+    expect(computed.mock.lastCall![0]).toEqual([]);
+    expect(painted()).toEqual([]);
+    expect(container.innerHTML).not.toContain('critical path');
+    expect(gantt.exportSvg()).not.toContain('fg-task--critical"');
   });
 });
 
@@ -247,6 +297,7 @@ describe('never stale (property)', () => {
     fc.record({ k: fc.constant('resize' as const), a: pick, hours: fc.nat(60) }),
     fc.record({ k: fc.constant('add' as const), a: pick, day }),
     fc.record({ k: fc.constant('remove' as const), a: pick }),
+    fc.record({ k: fc.constant('progress' as const), a: pick, value: fc.constantFrom(0, 0.5, 1) }),
     fc.record({
       k: fc.constant('link' as const),
       a: pick,
@@ -283,6 +334,7 @@ describe('never stale (property)', () => {
             else if (o.k === 'move') gantt.moveTask(at(o.a)!, `${o.day}T09:00`);
             else if (o.k === 'resize') gantt.resizeTask(at(o.a)!, o.hours);
             else if (o.k === 'remove') gantt.removeTask(at(o.a)!);
+            else if (o.k === 'progress') gantt.setProgress(at(o.a)!, o.value);
             else if (o.k === 'link') gantt.linkTasks(at(o.a)!, at(o.b)!, o.type, o.lag);
             else gantt.unlinkTasks(at(o.a)!, at(o.b)!);
           } catch (err) {

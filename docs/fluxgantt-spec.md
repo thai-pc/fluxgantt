@@ -1878,7 +1878,7 @@ CREATE TABLE api_keys (
 
 ### 13.1 Critical Path Method (CPM)
 
-The critical path is the longest chain of dependent tasks, which determines the project's minimum duration. Tasks on the critical path have zero slack; any delay directly extends the project's end date.
+The critical path is the longest chain of dependent tasks, which determines the project's minimum duration. Tasks on the critical path have zero slack and are not finished; any delay directly extends the project's end date. A finished task (`progress >= 1`) is never reported as critical, even with zero slack. Summary tasks are judged by their own stored `progress` (CPM does not read the rollup).
 
 **Pseudocode (simplified):**
 
@@ -1906,8 +1906,9 @@ function computeCriticalPath(tasks, dependencies):
             task.LF = min(succ.LS - succ.lag for succ in successors)
         task.LS = task.LF - task.duration
 
-    // 4. Slack = LS - ES; critical path = tasks with slack == 0
-    criticalPath = [task for task in tasks if task.LS - task.ES == 0]
+    // 4. Slack = LS - ES; critical path = unfinished tasks with slack == 0
+    //    (a task with progress >= 1 is never critical; its slack is unchanged)
+    criticalPath = [task for task in tasks if task.LS - task.ES == 0 and task.progress < 1]
 
     return criticalPath
 ```
@@ -2390,14 +2391,17 @@ function computeCriticalPath(
 
         ls.set(task.id, subtractWorkingHours(lf.get(task.id), task.duration, calendar))
 
-    // Step 6: Critical path = tasks with zero slack
+    // Step 6: Critical path = UNFINISHED tasks with zero slack. A finished task (progress >= 1)
+    // cannot delay the project any more, so it is never critical. This only filters the critical
+    // set: its slack, ES/EF/LS/LF and projectEnd are computed exactly as for any other task.
+    // Summary tasks use their own stored progress, not the progress rolled up from children.
     criticalPath: TaskId[] = []
 
     for task in tasks:
         // slack = LS - ES ≥ 0; differenceInWorkingHours(from, to) is positive when `to` is
         // after `from`, so the args must be (es, ls) — NOT (ls, es) (which yields a negative sign).
         slack = differenceInWorkingHours(es.get(task.id), ls.get(task.id), calendar)
-        if slack == 0:
+        if slack == 0 and task.progress < 1:
             criticalPath.push(task.id)
 
     return criticalPath
