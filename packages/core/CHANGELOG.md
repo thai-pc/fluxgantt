@@ -1,5 +1,12 @@
 # @fluxgantt/core
 
+## 0.13.4
+
+### Patch Changes
+
+- 9e14831: Very large lags or dates centuries apart no longer freeze the page: working-hour arithmetic now skips
+  whole weeks instead of walking every day, with identical results.
+
 ## 0.13.3
 
 ### Patch Changes
