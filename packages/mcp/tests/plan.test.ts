@@ -259,3 +259,63 @@ describe('budget', () => {
     expect(session.conflicts(page).total).toBe(499);
   }, 120_000);
 });
+
+describe('writes keep the plan loadable', () => {
+  it('accepts further writes after an auto-mode cascade', () => {
+    const session = loaded({ schedulingMode: 'auto' });
+    update(session, { id: 'design', end: '2026-01-08T17:00' });
+    expect(update(session, { id: 'design', progress: 0.5 })).toMatchObject({ progress: 0.5 });
+  });
+
+  it('reverts a write whose cascade leaves the date window, also on redo', () => {
+    const session = new PlanSession();
+    load(
+      session,
+      plan(
+        [
+          task('a', { start: '2100-12-01T09:00', end: '2100-12-01T17:00' }),
+          task('b', { start: '2100-12-02T09:00', end: '2100-12-31T17:00' }),
+        ],
+        [{ from: 'a', to: 'b', type: 'FS' }],
+      ),
+      { schedulingMode: 'auto' },
+    );
+    const before = session.export('json');
+    expect(() => update(session, { id: 'a', end: '2100-12-30T17:00' })).toThrow(/outside/);
+    expect(JSON.parse(session.export('json')).tasks[1].end).toBe(JSON.parse(before).tasks[1].end);
+    expect(() => session.redo()).toThrow(/outside/);
+    expect(JSON.parse(session.export('json')).tasks[1].end).toBe(JSON.parse(before).tasks[1].end);
+  });
+});
+
+describe('cost cap', () => {
+  it('prices every working window of a day', () => {
+    const tasks = Array.from({ length: 2000 }, (_, i) => task(`t${i}`, { duration: 8 }));
+    const workingHours = Array.from({ length: 8 }, (_, i) => ({
+      start: `${String(8 + i).padStart(2, '0')}:00`,
+      end: `${String(8 + i).padStart(2, '0')}:30`,
+    }));
+    expect(() => load(new PlanSession(), plan(tasks), { calendar: { workingHours } })).toThrow(
+      /too expensive/,
+    );
+  });
+});
+
+describe('hidden characters', () => {
+  it.each([
+    ['name', task('a', { name: 'x\u202Ey' })],
+    ['notes', task('a', { notes: 'x\u{E0041}y' })],
+    ['id', task('a\nb')],
+    ['meta value', task('a', { meta: { k: 'x\u200By' } })],
+    ['meta key', task('a', { meta: { 'k\u0000': 1 } })],
+  ])('rejects them in a loaded %s', (_, bad) => {
+    expect(() => load(new PlanSession(), plan([bad]))).toThrow(/invisible/);
+  });
+
+  it('keeps line breaks and joined emoji', () => {
+    const session = new PlanSession();
+    load(session, plan([task('a', { name: 'line\nbreak \u{1F469}\u200D\u{1F4BB}' })]));
+    expect(session.get(page).total).toBe(1);
+    expect(() => add(session, { name: 'x\u202E', start: '2026-01-12', duration: 1 })).toThrow(/invisible/);
+  });
+});

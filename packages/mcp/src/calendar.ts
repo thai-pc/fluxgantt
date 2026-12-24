@@ -14,14 +14,16 @@ export function weeklyHours(cal: WorkingCalendar): number {
 
 /** Parses one date of the plan; returns epoch nanoseconds. Throws on format or out of window. */
 export function instantOf(value: unknown, timezone: string, label: string): bigint {
-  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) {
+  // The engine stores the dates it moved itself (auto scheduling) as ZonedDateTime objects.
+  const stored = (value as { epochNanoseconds?: unknown } | null | undefined)?.epochNanoseconds;
+  if (typeof stored !== 'bigint' && (typeof value !== 'string' || !DATE_PATTERN.test(value))) {
     throw new Error(`${label}: expected YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z|+HH:MM]`);
   }
   let ns: bigint;
   try {
-    ns = normalizeDate(value, timezone).epochNanoseconds;
+    ns = typeof stored === 'bigint' ? stored : normalizeDate(value as string, timezone).epochNanoseconds;
   } catch {
-    throw new Error(`${label}: not a valid date: ${value.slice(0, 40)}`);
+    throw new Error(`${label}: not a valid date: ${String(value).slice(0, 40)}`);
   }
   if (ns < MIN_NS || ns >= MAX_NS) {
     throw new Error(`${label}: date outside ${MIN_YEAR}..${MAX_YEAR}`);

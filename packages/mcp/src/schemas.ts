@@ -21,14 +21,25 @@ const date = z
   .describe(
     'ISO date or date-time. Without offset it is wall-clock time in the calendar time zone; a date alone means 00:00, so an end date is exclusive.',
   );
+// Control, bidirectional-override, invisible and tag characters. Tab, line feed, carriage return
+// and the joiners (U+200C/D, needed by emoji and several scripts) stay allowed.
+export const HIDDEN_CHARS =
+  // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/u;
+/** Ids additionally take no tab or line break. */
+// eslint-disable-next-line no-control-regex
+export const ID_PATTERN = /^[^\u0009\u000a\u000d]+$/;
+const visible = (schema: z.ZodString) =>
+  schema.refine((v) => !HIDDEN_CHARS.test(v), 'must not contain control or invisible characters');
+
 const id = z
   .string()
   .min(1)
   .max(MAX_ID_LENGTH)
-  // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
-  .regex(/^[^\u0000-\u001f\u007f]+$/, 'must not contain control characters');
-const name = z.string().max(MAX_NAME_LENGTH);
-const notes = z.string().max(MAX_NOTES_LENGTH);
+  .regex(ID_PATTERN, 'must not contain control characters')
+  .refine((v) => !HIDDEN_CHARS.test(v), 'must not contain control or invisible characters');
+const name = visible(z.string().max(MAX_NAME_LENGTH));
+const notes = visible(z.string().max(MAX_NOTES_LENGTH));
 const color = z.string().regex(/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'hex color');
 const duration = z.number().min(0).max(MAX_HOURS).describe('working hours');
 const progress = z.number().min(0).max(1).describe('0 to 1');
