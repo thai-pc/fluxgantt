@@ -2,6 +2,7 @@
   "extends": "../../tooling/tsconfig/library.json",
   "compilerOptions": {
     "noEmit": true,
+    "types": ["node"],
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "paths": {
