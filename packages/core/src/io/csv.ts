@@ -54,7 +54,10 @@ const REQUIRED_CSV_COLUMNS: readonly CsvColumn[] = [
 
 /** Cell first-character trigger set for CSV formula-injection escaping (security.md §2,
  *  spec §5.2). Always-on, no opt-out. */
-const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r'];
+const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r', '\n', '＝', '＋', '－', '＠'];
+/** A spreadsheet whose list separator is `;` splits inside our quotes, so what follows one can start
+ *  a cell of its own. */
+const AFTER_SEMICOLON = /;(?=[=+\-@\t＝＋－＠])/g;
 
 /**
  * Prefix a literal `'` so Excel/Sheets treats the cell as text, never a formula.
@@ -62,10 +65,8 @@ const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r'];
  * @beta
  */
 export function escapeCsvValue(value: string): string {
-  if (value.length > 0 && FORMULA_TRIGGER_CHARS.includes(value[0]!)) {
-    return `'${value}`;
-  }
-  return value;
+  const safe = value.replace(AFTER_SEMICOLON, ";'");
+  return safe.length > 0 && FORMULA_TRIGGER_CHARS.includes(safe[0]!) ? `'${safe}` : safe;
 }
 
 // NOTE (security review B1): there is deliberately NO `unescapeCsvValue`. Import takes every

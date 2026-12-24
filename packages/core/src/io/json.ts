@@ -150,7 +150,7 @@ function validateSchemaVersion(envelope: Record<string, unknown>): void {
   const version = fg.schemaVersion;
   if (version !== '1.0') {
     throw new IoValidationError(
-      `unsupported schemaVersion "${truncateForError(String(version))}"`,
+      `unsupported schemaVersion "${typeof version === 'string' ? truncateForError(version) : typeof version}"`,
       '$.fluxgantt.schemaVersion',
     );
   }

@@ -3,7 +3,7 @@
 // shared security-limit logic (size/depth/count caps) has ONE implementation to audit.
 import type { DependencyType, TaskConstraint, TaskId, TaskKind } from '../types.js';
 import { assertParsableDateInput } from './date.js';
-import { IoValidationError } from './errors.js';
+import { IoValidationError, truncateForError } from './errors.js';
 
 export const TASK_KINDS: readonly TaskKind[] = ['task', 'summary', 'milestone', 'project'];
 export const DEPENDENCY_TYPES: readonly DependencyType[] = ['FS', 'SS', 'FF', 'SF'];
@@ -149,7 +149,10 @@ function checkMetaDepth(
       throw new IoValidationError(`meta object exceeds maxMetaKeys (${maxKeys})`, path);
     }
     for (const [key, v] of entries) {
-      checkMetaDepth(v, `${path}.${key}`, maxKeys, maxDepth, depth + 1);
+      // An own `__proto__` key (JSON can make one) would replace the prototype in a host's
+      // `Object.assign`.
+      if (key === '__proto__') throw new IoValidationError('meta key "__proto__" is not allowed', path);
+      checkMetaDepth(v, `${path}.${truncateForError(key)}`, maxKeys, maxDepth, depth + 1);
     }
   }
 }

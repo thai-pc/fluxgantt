@@ -48,6 +48,8 @@ export function assertParsableDateInput(raw: unknown, path: string): string {
     );
   }
   try {
+    // Another calendar parses here and then breaks the date arithmetic.
+    if (/u-ca=(?!iso8601)/i.test(raw)) throw new Error();
     normalizeDate(raw, 'UTC');
   } catch {
     throw new IoValidationError(`unparseable date "${truncateForError(raw)}"`, path);
