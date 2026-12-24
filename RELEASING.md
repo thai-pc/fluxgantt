@@ -34,11 +34,12 @@ the repo is ever recreated:
 - [x] **The `@fluxgantt` npm org exists** and owns the scope (2026-09-24). Verify with
       `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/-/org/fluxgantt/user`
       — 200 means claimed, 404 means gone.
-- [x] **`NPM_TOKEN_FLUXGRANTT` repo secret** (an npm *automation* token, so 2FA does not block
-      CI). That is the name `release.yml` reads, spelling included — the secret has a transposed
-      `GRANTT`. Renaming it to `NPM_TOKEN_FLUXGANTT` is fine, but rename the secret and the
-      workflow together: a missing secret resolves to the empty string with no warning, and the
-      publish then fails much later with `ENEEDAUTH`.
+- [ ] **A trusted publisher on npmjs.com for each published package** (`@fluxgantt/core`,
+      `/react`, `/vue`; package → Settings → Trusted publishing): GitHub Actions, user `thai-pc`,
+      repository `fluxgantt`, workflow `release.yml`, no environment, and **allow `npm publish`**
+      (new configurations allow only staged publishing, and expire if nothing publishes within two
+      days). There is no npm token. Renaming `release.yml` breaks publishing until npmjs.com is
+      updated; a new package needs one manual first publish before it can have a publisher.
 - [x] **Settings → Actions → General → "Workflows can create and approve pull requests"**, or
       `changesets/action` cannot open the version PR. Set via
       `gh api -X PUT repos/thai-pc/fluxgantt/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`
@@ -300,10 +301,8 @@ no native Temporal, so the copies do not depend on the visitor's browser.
   Having both is not double: pnpm does not add a second copy when the file is already present
   (checked — one `LICENSE` entry in the tarball, not two). Note the copies must be **real files**;
   `npm pack` does not follow symlinks.
-- **Provenance attestation is off.** changesets spawns `pnpm publish` and builds only
-  `--access` / `--tag` / `--no-git-checks`; it never passes `--provenance`. The only lever on this
-  path is the `NPM_CONFIG_PROVENANCE` env var, which also needs `id-token: write` on the job.
-  Enabling it is a follow-up to verify end to end, not a release gate.
+- **Provenance attestation comes with trusted publishing,** with no flag (public repository and
+  packages only).
 - **`baseBranch` is `master`**, not `main`. Changesets diffs against it; pointing it at a branch
   that does not exist fails every command with
   `Failed to find where HEAD diverged from …`.
