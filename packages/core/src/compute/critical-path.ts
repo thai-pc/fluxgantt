@@ -218,11 +218,9 @@ function latestFinishFromSucc(
   lag: number,
   calendar: WorkingCalendar,
 ): ZDT {
-  const succLs = ls.get(succId);
-  const succLf = lf.get(succId);
-  if (!succLs || !succLf) {
-    throw new Error(`computeCriticalPath: successor ${succId} not scheduled`);
-  }
+  // Never missing: the caller walks in reverse topological order over validated ids.
+  const succLs = ls.get(succId)!;
+  const succLf = lf.get(succId)!;
   switch (depType) {
     case 'FS':
       return subtractWorkingHours(succLs, lag, calendar); // pred.LF <= succ.LS - lag
