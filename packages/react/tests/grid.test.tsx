@@ -1,7 +1,7 @@
 // `@fluxgantt/react/grid` — `<FluxGanttGrid>` (spec-grid-columns.md section 15, PR G7): prop binding, structural
 // column diffing (`setGridColumns`, never a remount), the dev warnings, the `column:resized` bridge, the ref and
 // the lifecycle.
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest';
 import { StrictMode, createRef } from 'react';
 import { render, act } from '@testing-library/react';
 import { toTaskId } from '@fluxgantt/core';
@@ -31,7 +31,7 @@ const headers = (root: Element): string[] =>
     .map((e) => e.textContent ?? '')
     .filter((v, i, all) => all.indexOf(v) === i);
 
-let warn: ReturnType<typeof vi.spyOn>;
+let warn: MockInstance<typeof console.warn>;
 beforeEach(() => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
