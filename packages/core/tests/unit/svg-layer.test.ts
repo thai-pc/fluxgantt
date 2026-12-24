@@ -4,7 +4,7 @@
 // section 3.1, 5), plus the logical-insets-only contract task O (RTL) relies on. jsdom has no layout:
 // everything here is DOM structure, attributes and inline style text, never pinning behaviour (that is
 // the Playwright spec's job).
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
 import { createSvgRenderer } from '../../src/render/svg-renderer.js';
 import { exportSvg } from '../../src/io/export-svg.js';
@@ -224,8 +224,8 @@ describe('pinned label column', () => {
     const css = [...h.svg.querySelectorAll('style')].map((s) => s.textContent).join('');
     // Scoped to the chart root: a bare `.fg-timeline__row-label` would also hide the pinned clones (the
     // injected <style> is document-global).
-    expect(css).toContain('.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{fill-opacity:0}');
-    expect(css).not.toMatch(/(^|[},])\.fg-timeline__row-label\{fill-opacity/);
+    expect(css).toContain('.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{fill:none!important}');
+    expect(css).not.toMatch(/(^|[},])\.fg-timeline__row-label\{fill/);
     expect(css).not.toContain('/*');
     // Never an inline opacity: that would survive into exports.
     for (const l of h.svg.querySelectorAll('.fg-timeline__row-label')) {
@@ -240,6 +240,24 @@ describe('pinned label column', () => {
     const css = [...h.svg.querySelectorAll('style')].map((s) => s.textContent).join('');
     expect(css).toContain('.fg-task__link-handle{fill-opacity:0;stroke-opacity:0;');
     expect(css).not.toMatch(/(^|[{;\s:])opacity\b/);
+  });
+
+  it('exports with the layer scope lifted, so the live `fill:none` is not baked, and restores it', () => {
+    const h = mount();
+    const layer = h.svg.parentElement!;
+    const seen: boolean[] = [];
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      if ((el as Element).classList.contains('fg-timeline__row-label')) {
+        seen.push(layer.classList.contains('fg-timeline__layer'));
+      }
+      return real(el, pseudo);
+    });
+    exportSvg(h.svg);
+    spy.mockRestore();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).not.toContain(true);
+    expect(layer.className).toBe('fg-timeline__layer');
   });
 
   it('gives the column an opaque ground that borrows the host --fg-bg token', () => {

@@ -341,36 +341,3 @@ test('a dark chart scrolled right repaints the pinned column from the dark token
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
   await expect(page.locator('#gantt')).toHaveScreenshot('timeline-scrolled-dark-column-pinned.png');
 });
-
-// TEMPORARY CI PROBE (removed before review): which hidden-node rule costs linux Chromium the column's text AA.
-const L = '.fg-timeline__layer>.fg-timeline .fg-timeline__row-label';
-const H = '.fg-task__link-handle';
-const labelsOld = `${L}{opacity:0!important;fill-opacity:1!important}`;
-const handlesOld = `${H}{opacity:0!important;fill-opacity:1!important;stroke-opacity:1!important}`;
-const labelsNone = `${L}{fill-opacity:1!important;fill:none!important}`;
-const handlesInvisible = `${H}{visibility:hidden!important}`;
-for (const [name, css] of Object.entries({
-  asis: '',
-  control: labelsOld + handlesOld,
-  labelsOld,
-  handlesOld,
-  labelsNone,
-  handlesInvisible,
-  noneAndInvisible: labelsNone + handlesInvisible,
-})) {
-  test(`probe ${name}`, async ({ page }) => {
-    await page.goto('/');
-    const button = page.locator('#theme-toggle');
-    await button.click();
-    await button.click();
-    await expect(button).toHaveText('Theme: dark');
-    if (css) await page.addStyleTag({ content: css });
-    await page.evaluate(() => {
-      const c = document.getElementById('gantt')!;
-      c.style.height = '110px';
-      c.scrollTop = 50;
-    });
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-    await expect(page.locator('#gantt')).toHaveScreenshot('timeline-scrolled-dark-header-pinned.png');
-  });
-}

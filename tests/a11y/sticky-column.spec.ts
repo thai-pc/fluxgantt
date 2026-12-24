@@ -64,14 +64,13 @@ test.describe('SVG renderer', () => {
     for (const x of m) expect(x).toEqual({ t: '0s', a: 'none' });
   });
 
-  test('the real labels are invisible but the clone has the same text colour token', async ({ page }) => {
+  test('the real labels are not painted and the clone is', async ({ page }) => {
     const m = await page.evaluate(() => {
       const real = document.querySelector('svg.fg-timeline .fg-timeline__row-label')!;
       const clone = document.querySelector('.fg-timeline__sticky-column .fg-timeline__row-label')!;
-      return { opacity: getComputedStyle(real).fillOpacity, cloneOpacity: getComputedStyle(clone).fillOpacity, a: getComputedStyle(real).fill, b: getComputedStyle(clone).fill };
+      return { real: getComputedStyle(real).fill, clone: getComputedStyle(clone).fill };
     });
-    expect(m.opacity).toBe('0');
-    expect(m.cloneOpacity).toBe('1');
-    expect(m.a).toBe(m.b);
+    expect(m.real).toBe('none');
+    expect(m.clone).not.toBe('none');
   });
 });

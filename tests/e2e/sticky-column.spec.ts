@@ -112,11 +112,11 @@ test.describe('pinned label column (collapse.html)', () => {
     // The real labels are in the DOM (accessible names) but painted invisible.
     const real = await page.evaluate(() => {
       const l = document.querySelector('#gantt svg.fg-timeline .fg-timeline__row-label')!;
-      return { opacity: getComputedStyle(l).fillOpacity, text: l.textContent };
+      return { fill: getComputedStyle(l).fill, text: l.textContent };
     });
-    expect(real).toEqual({ opacity: '0', text: 'Phase 1' });
+    expect(real).toEqual({ fill: 'none', text: 'Phase 1' });
     // ...and the pinned clone of the same label is the visible one.
-    expect(await page.locator(`${COLUMN} .fg-timeline__row-label`).first().evaluate((e) => getComputedStyle(e).fillOpacity)).toBe('1');
+    expect(await page.locator(`${COLUMN} .fg-timeline__row-label`).first().evaluate((e) => getComputedStyle(e).fill)).not.toBe('none');
 
     // A bar scrolled under the column must not show through: sample the column's own colour where a
     // real bar's rect overlaps it.
@@ -345,15 +345,16 @@ test.describe('pinned label column (collapse.html)', () => {
       const live = document.querySelector('#gantt svg.fg-timeline .fg-timeline__row-label')!;
       return {
         count: labels.length,
-        opacities: labels.map((l) => getComputedStyle(l).fillOpacity),
+        fills: labels.map((l) => getComputedStyle(l).fill),
+        visibleFill: getComputedStyle(document.querySelector('#gantt .fg-timeline__sticky-column .fg-timeline__row-label')!).fill,
         width: labels[0]!.getBoundingClientRect().width,
-        liveOpacity: getComputedStyle(live).fillOpacity,
+        liveFill: getComputedStyle(live).fill,
       };
     });
     expect(m.count).toBeGreaterThan(0);
-    expect(new Set(m.opacities)).toEqual(new Set(['1']));
+    expect(new Set(m.fills)).toEqual(new Set([m.visibleFill])); // WYSIWYG: not the live `fill:none`
     expect(m.width).toBeGreaterThan(10);
-    expect(m.liveOpacity).toBe('0'); // the live chart still hides its real labels
+    expect(m.liveFill).toBe('none'); // the live chart still hides its real labels
   });
 
   test('one tab stop and no duplicate names: the clones are invisible to the accessibility tree', async ({ page }) => {

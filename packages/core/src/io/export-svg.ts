@@ -90,7 +90,13 @@ export function exportSvg(svg: SVGSVGElement, options?: ExportSvgOptions): strin
   const cloneEls = clone.querySelectorAll<SVGElement>('*');
 
   if (inline) {
+    // The live row labels are `fill:none` under a rule scoped to the renderer's layer (the pinned
+    // column paints them). Lift the scope while reading, or the export bakes invisible labels.
+    // Synchronous, so it is never painted.
+    const layer = svg.closest('.fg-timeline__layer');
+    layer?.classList.remove('fg-timeline__layer');
     bakeComputedStyles(liveEls, cloneEls);
+    layer?.classList.add('fg-timeline__layer');
   }
 
   // 4. Remove interactive-only chrome. Removes the link-handle ELEMENTS themselves, not just
