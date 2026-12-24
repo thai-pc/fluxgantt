@@ -138,9 +138,9 @@ describe('load and validate', () => {
     expect(() => load(new PlanSession(), PLAN, { calendar })).toThrow(message);
   });
 
-  it('keeps meta keys from polluting prototypes', () => {
+  it('rejects meta keys that could pollute prototypes', () => {
     const data = `{"tasks":[{"id":"a","name":"a","start":"2026-01-05","end":"2026-01-06","progress":0,"type":"task","meta":{"__proto__":{"polluted":1}}}]}`;
-    load(new PlanSession(), data);
+    expect(() => load(new PlanSession(), data)).toThrow(/__proto__/);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

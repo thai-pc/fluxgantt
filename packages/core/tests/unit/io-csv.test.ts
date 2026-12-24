@@ -9,6 +9,7 @@ import {
   importCsv,
 } from '../../src/io/index.js';
 import { toTaskId, type Task } from '../../src/types.js';
+import { importJson } from '../../src/io/index.js';
 
 const now = new Date('2026-01-01T00:00:00Z');
 
@@ -280,4 +281,36 @@ describe('importCsv — limits hold while the file is being split', () => {
     const row = (id: string): string => `${id},n,2026-01-05,2026-01-06,0,task\n`;
     expect(importCsv(header + row('a') + row('b'), { limits: { maxTaskCount: 2 } }).tasks).toHaveLength(2);
   });
+});
+
+describe('untrusted text: less obvious cases', () => {
+  it.each(['\n=1+1', '＝1+1', '＋1', '－1', '＠cmd'])('escapes a cell starting %j', (value) => {
+    expect(escapeCsvValue(value)).toBe(`'${value}`);
+  });
+
+  it('escapes what would start a cell where the separator is ";"', () => {
+    expect(escapeCsvValue('a;=1+1;@x')).toBe("a;'=1+1;'@x");
+    expect(escapeCsvValue('a; - b')).toBe('a; - b');
+  });
+
+  const doc = (task: string, version = '"1.0"'): string =>
+    `{"fluxgantt":{"schemaVersion":${version}},"tasks":[${task}],"dependencies":[]}`;
+  const task = (extra: string): string =>
+    `{"id":"a","name":"a","start":"2026-01-05","end":"2026-01-06","progress":0,"type":"task"${extra}}`;
+
+  it('rejects a non-string schemaVersion with its own error', () => {
+    expect(() => importJson(doc(task(''), '{"toString":1}'))).toThrow(/unsupported schemaVersion "object"/);
+  });
+
+  it('rejects a non-ISO calendar annotation', () => {
+    const chinese = task('').replace('2026-01-06', '2026-01-06[u-ca=chinese]');
+    expect(() => importJson(doc(chinese))).toThrow(/unparseable date/);
+  });
+
+  it.each([',"meta":{"__proto__":{"x":1}}', ',"meta":{"k":[{"__proto__":1}]}'])(
+    'rejects a __proto__ key in meta: %s',
+    (meta) => {
+      expect(() => importJson(doc(task(meta)))).toThrow(/__proto__/);
+    },
+  );
 });
