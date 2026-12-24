@@ -1,5 +1,12 @@
 # @fluxgantt/vue
 
+## 0.7.6
+
+### Patch Changes
+
+- Updated dependencies [5afe5ae]
+  - @fluxgantt/core@0.13.5
+
 ## 0.7.5
 
 ### Patch Changes

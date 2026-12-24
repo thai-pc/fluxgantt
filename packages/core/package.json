@@ -1,6 +1,6 @@
 {
   "name": "@fluxgantt/core",
-  "version": "0.13.4",
+  "version": "0.13.5",
   "description": "FluxGantt headless engine \u2014 state, compute, render, interaction, IO.",
   "license": "MIT",
   "keywords": [
