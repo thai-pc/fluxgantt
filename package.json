@@ -45,7 +45,13 @@
       "source-map-js@<1.2.2": "^1.2.2",
       "brace-expansion@>=2.0.0 <2.1.6": "^2.1.6",
       "brace-expansion@>=5.0.0 <5.0.11": "^5.0.11",
-      "vite@>=8.0.0 <8.3.7": "^8.3.7"
+      "vite@>=8.0.0 <8.3.7": "^8.3.7",
+      "esbuild@>=0.27.3 <0.28.1": "^0.28.1",
+      "fast-uri@>=3.0.0 <3.1.9": "^3.1.9",
+      "glob@>=13.0.0 <14.0.6": "^14.0.6",
+      "minimatch@>=10.0.0 <11.0.8": "^11.0.8",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "terser@>=5.0.0 <5.51.3": "^5.51.3"
     }
   },
   "devDependencies": {
@@ -53,13 +59,13 @@
     "@axe-core/playwright": "^4.13.0",
     "@changesets/cli": "^3.0.3",
     "@eslint/js": "^9.17.0",
-    "@microsoft/api-extractor": "7.60.1",
+    "@microsoft/api-extractor": "7.61.2",
     "@playwright/test": "^1.63.0",
-    "eslint": "^10.11.0",
+    "eslint": "^10.17.0",
     "prettier": "^3.9.8",
-    "rimraf": "^6.0.1",
+    "rimraf": "^6.1.6",
     "turbo": "^2.11.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.18.1"
+    "typescript-eslint": "^8.77.0"
   }
 }
