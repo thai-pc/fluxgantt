@@ -112,11 +112,11 @@ test.describe('pinned label column (collapse.html)', () => {
     // The real labels are in the DOM (accessible names) but painted invisible.
     const real = await page.evaluate(() => {
       const l = document.querySelector('#gantt svg.fg-timeline .fg-timeline__row-label')!;
-      return { opacity: getComputedStyle(l).opacity, text: l.textContent };
+      return { opacity: getComputedStyle(l).fillOpacity, text: l.textContent };
     });
     expect(real).toEqual({ opacity: '0', text: 'Phase 1' });
     // ...and the pinned clone of the same label is the visible one.
-    expect(await page.locator(`${COLUMN} .fg-timeline__row-label`).first().evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    expect(await page.locator(`${COLUMN} .fg-timeline__row-label`).first().evaluate((e) => getComputedStyle(e).fillOpacity)).toBe('1');
 
     // A bar scrolled under the column must not show through: sample the column's own colour where a
     // real bar's rect overlaps it.
@@ -345,9 +345,9 @@ test.describe('pinned label column (collapse.html)', () => {
       const live = document.querySelector('#gantt svg.fg-timeline .fg-timeline__row-label')!;
       return {
         count: labels.length,
-        opacities: labels.map((l) => getComputedStyle(l).opacity),
+        opacities: labels.map((l) => getComputedStyle(l).fillOpacity),
         width: labels[0]!.getBoundingClientRect().width,
-        liveOpacity: getComputedStyle(live).opacity,
+        liveOpacity: getComputedStyle(live).fillOpacity,
       };
     });
     expect(m.count).toBeGreaterThan(0);

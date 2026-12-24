@@ -260,10 +260,13 @@ export const ARROWHEAD_MARKER_ID = 'fg-dep-arrowhead';
 //    priority -10. Only the REVEALED handle (hover / focus-within) is grabbable.
 //  - `@media (hover:none)`: no hover concept on touch — reveal (and enable) unconditionally
 //    rather than ship a feature that is structurally invisible/undiscoverable there.
+// Hidden with `fill-opacity`/`stroke-opacity`, never `opacity` (the same for the live labels below): an
+// `opacity` under 1 gives each element its own compositor effect node, and thousands of those slow EVERY
+// frame of a long chart (focus, hover, even a change elsewhere in the page).
 const LINK_HANDLE_STYLE_TEXT =
-  '.fg-task__link-handle{opacity:0;pointer-events:none;transition:opacity var(--fg-transition-fast,100ms ease-out)}' +
-  '.fg-task:hover .fg-task__link-handle,.fg-task:focus-within .fg-task__link-handle{opacity:1;pointer-events:all}' +
-  '@media (hover:none){.fg-task__link-handle{opacity:1;pointer-events:all}}' +
+  '.fg-task__link-handle{fill-opacity:0;stroke-opacity:0;pointer-events:none;transition:fill-opacity var(--fg-transition-fast,100ms ease-out),stroke-opacity var(--fg-transition-fast,100ms ease-out)}' +
+  '.fg-task:hover .fg-task__link-handle,.fg-task:focus-within .fg-task__link-handle{fill-opacity:1;stroke-opacity:1;pointer-events:all}' +
+  '@media (hover:none){.fg-task__link-handle{fill-opacity:1;stroke-opacity:1;pointer-events:all}}' +
   '@media (prefers-reduced-motion:reduce){.fg-task__link-handle{transition:none}}';
 
 // Static CSS text — compile-time constant, never derived from task/user data (security.md).
@@ -274,7 +277,7 @@ const LINK_HANDLE_STYLE_TEXT =
 // unconditional (unlike LINK_HANDLE_STYLE_TEXT, which is gated behind `showLinkHandles`) —
 // selection must stay visible even in a `readOnly` chart.
 const SELECTION_STYLE_TEXT =
-  '.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{opacity:0}.fg-task--selected .fg-task__bar{outline:var(--fg-task-selected-width,2px) solid var(--fg-task-selected,#4338ca);outline-offset:var(--fg-task-selected-offset,2px)}';
+  '.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{fill-opacity:0}.fg-task--selected .fg-task__bar{outline:var(--fg-task-selected-width,2px) solid var(--fg-task-selected,#4338ca);outline-offset:var(--fg-task-selected-offset,2px)}';
 
 /** Geometry offset (px) between the task bar's own edge and the extra focus-ring `<rect>`'s
  *  edge — matches the `--fg-task-focus-offset` design token's default (spec §5.1). SVG

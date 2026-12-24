@@ -224,13 +224,22 @@ describe('pinned label column', () => {
     const css = [...h.svg.querySelectorAll('style')].map((s) => s.textContent).join('');
     // Scoped to the chart root: a bare `.fg-timeline__row-label` would also hide the pinned clones (the
     // injected <style> is document-global).
-    expect(css).toContain('.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{opacity:0}');
-    expect(css).not.toMatch(/(^|[},])\.fg-timeline__row-label\{opacity/);
+    expect(css).toContain('.fg-timeline__layer>.fg-timeline .fg-timeline__row-label{fill-opacity:0}');
+    expect(css).not.toMatch(/(^|[},])\.fg-timeline__row-label\{fill-opacity/);
     expect(css).not.toContain('/*');
     // Never an inline opacity: that would survive into exports.
     for (const l of h.svg.querySelectorAll('.fg-timeline__row-label')) {
       expect((l as SVGElement).style.opacity).toBe('');
     }
+  });
+
+  // A per-element `opacity` under 1 is one compositor effect node each: with thousands of rows that
+  // slows every frame (link handles, live labels). `fill-opacity` / `stroke-opacity` are paint-only.
+  it('never hides or reveals with `opacity`, only with fill/stroke opacity', () => {
+    const h = mount();
+    const css = [...h.svg.querySelectorAll('style')].map((s) => s.textContent).join('');
+    expect(css).toContain('.fg-task__link-handle{fill-opacity:0;stroke-opacity:0;');
+    expect(css).not.toMatch(/(^|[{;\s:])opacity\b/);
   });
 
   it('gives the column an opaque ground that borrows the host --fg-bg token', () => {

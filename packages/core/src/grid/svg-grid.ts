@@ -27,7 +27,7 @@ const LINE_STYLE = 'stroke:var(--fg-border,#e5e7eb)';
 // headers are hidden LIVE because the pinned layers paint them; `exportSvg()` strips every `<style>`,
 // so an export shows them. Scoped to the chart svg so the pinned clones are not hidden.
 const STYLE =
-  '.fg-timeline__layer>.fg-timeline .fg-grid__cells,.fg-timeline__layer>.fg-timeline .fg-grid__head-text{opacity:0}';
+  '.fg-timeline__layer>.fg-timeline .fg-grid__cells,.fg-timeline__layer>.fg-timeline .fg-grid__head-text{fill-opacity:0}';
 
 const el = (tag: string, attrs: Record<string, string | number>): SVGElement => {
   const e = document.createElementNS(SVG_NS, tag) as SVGElement;
