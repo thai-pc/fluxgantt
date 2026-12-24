@@ -353,13 +353,19 @@ function renderInput(internal: GanttInternal, memo: RenderMemo, track: boolean):
     memo.rev = rev;
     // CPM reads only the task set and order, `id`, `start`, `end`, `duration`, whether `progress`
     // reached 1 and the dependencies (no in-place update, so their revision is enough; the calendar is
-    // immutable). Recompute only when those differ, so a rename skips it and undo/redo/import/cascade need no special case. A `Date`
-    // is mutable, so its time is kept; strings and Temporal values are immutable and compared by
+    // immutable). Recompute only when those differ, so a rename skips it and undo/redo/import/cascade
+    // need no special case. A `Date` is mutable, so its time is kept; strings and Temporal values are
+    // immutable and compared by
     // identity (serializing a polyfilled ZonedDateTime costs ~80us). `memo.n` is for refresh().
     const key =
       internal.config.enableCriticalPath === false
         ? []
-        : [tasks.length, memo.n, depsRevision, ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration, t.progress >= 1])];
+        : [
+            tasks.length,
+            memo.n,
+            depsRevision,
+            ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration, t.progress >= 1]),
+          ];
     if (key.some((v, i) => v !== memo.key[i])) {
       memo.key = key;
       memo.criticalPath = undefined;
