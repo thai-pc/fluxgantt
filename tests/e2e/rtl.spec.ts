@@ -277,7 +277,7 @@ test.describe('pointer interaction (AC5)', () => {
     const from = await visibleCentre(page, fromId);
     await page.mouse.move(from.x, from.y); // reveals the hover-only handles
     const handle = page.locator(`.fg-task[data-task-id="${fromId}"] .fg-task__link-handle[data-handle-end="${handleEnd}"]`);
-    await expect(handle).toHaveCSS('opacity', '1');
+    await expect(handle).toHaveCSS('fill-opacity', '1');
     const hb = (await handle.boundingBox())!;
     await mouseDragTo(page, { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }, await visibleCentre(page, toId));
   }

@@ -6,7 +6,7 @@ import { mouseDrag, recordEvent, waitForMountedDemo } from '../helpers/drag.js';
 //
 // TWO PIECES OF NON-OBVIOUS MECHANICS, both of which this file depends on:
 //
-// (1) The handles are HOVER-REVEALED. `.fg-task__link-handle` ships `opacity: 0` +
+// (1) The handles are HOVER-REVEALED. `.fg-task__link-handle` ships `fill/stroke-opacity: 0` +
 //     `pointer-events: none`, lifted only under `.fg-task:hover` / `:focus-within`
 //     (`LINK_HANDLE_STYLE_TEXT`, `svg-renderer.ts`). A `pointerdown` on a handle that has not been
 //     hovered is not grabbable at all, so every gesture below hovers the source task first.
@@ -68,6 +68,16 @@ async function link(
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await waitForMountedDemo(page);
+});
+
+test('a link handle is invisible at rest and revealed while its task is hovered', async ({ page }) => {
+  const group = page.locator('.fg-task').first();
+  const handle = group.locator('.fg-task__link-handle').first();
+  await expect(handle).toHaveCSS('fill-opacity', '0');
+  await expect(handle).toHaveCSS('stroke-opacity', '0');
+  await group.hover();
+  await expect(handle).toHaveCSS('fill-opacity', '1');
+  await expect(handle).toHaveCSS('stroke-opacity', '1');
 });
 
 test('dragging between two link handles emits dependency:added', async ({ page }) => {

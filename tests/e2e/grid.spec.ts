@@ -155,7 +155,7 @@ for (const rtl of [false, true]) {
       await setScroll(page, 0, 300);
       const box = await containerBox(page);
       expect(Math.abs((await rect(page, CORNER)).top - box.top)).toBeLessThanOrEqual(1);
-      const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('#gantt svg.fg-timeline .fg-grid__cells')!).opacity);
+      const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('#gantt svg.fg-timeline .fg-grid__cells')!).fillOpacity);
       expect(opacity).toBe('0');
     });
 
