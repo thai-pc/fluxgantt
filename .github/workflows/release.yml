@@ -49,6 +49,7 @@ jobs:
     permissions:
       contents: write # commit version bumps + push tags
       pull-requests: write # open/update the "Version Packages" PR
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,14 +67,14 @@ jobs:
           # cannot drift.
           node-version-file: .nvmrc
           # No `cache:` here: a cache written by any other master workflow would reach the publish.
-          # REQUIRED for the publish to authenticate, and easy to omit because nothing fails
-          # loudly without it. `changesets/action` v2 removed its own `.npmrc` handling (its
-          # changelog points at Trusted Publishing, or at this option); `setup-node` writes the
-          # `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}` line ONLY when `registry-url`
-          # is set (actions/setup-node src/authutil.ts gates `configAuthentication` on it). With
-          # neither, NODE_AUTH_TOKEN below sits in the environment with no reader and
-          # `pnpm publish` fails ENEEDAUTH.
-          registry-url: 'https://registry.npmjs.org'
+          # No `registry-url:` either: it writes an `_authToken` line to .npmrc, and npm would try
+          # that token instead of OIDC.
+
+      # npm trusted publishing: each package has a trusted publisher on npmjs.com for this repo and
+      # the file name `release.yml`, with "npm publish" allowed. There is no token. It needs npm
+      # >= 11.5.1 (Node 22 ships npm 10); `pnpm publish` calls the `npm` on PATH.
+      - name: Install an npm that can publish with OIDC
+        run: npm install -g npm@11.21.3
 
       - name: Install
         # See ci.yml's Install step: `--force` works around a bug seen on pnpm 10.2.1 where
@@ -114,10 +115,3 @@ jobs:
           # explicitly to this input, and credentials configured by actions/checkout are not a
           # substitute.
           github-token: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_FLUXGRANTT }}
-          # changesets spawns `pnpm publish` and builds only --access/--tag/--no-git-checks; it
-          # never passes --provenance (verified against @changesets/cli's source). The env var is
-          # the only way to get provenance on this path, and it requires `id-token: write` above
-          # plus a registry that accepts it — left off until it can be verified end to end.
-          NPM_CONFIG_PROVENANCE: 'false'
