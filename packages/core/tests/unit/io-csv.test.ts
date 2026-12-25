@@ -274,7 +274,8 @@ describe('importCsv — limits hold while the file is being split', () => {
     ['newlines', '\n'],
     ['commas', ','],
   ])('rejects a file of millions of %s early', (_label, ch) => {
-    expect(() => importCsv(header + ch.repeat(3_000_000))).toThrow(/exceed maxTaskCount/);
+    // The trailing 'x' matters: blank lines at the very end are ignored without being split.
+    expect(() => importCsv(`${header}${ch.repeat(3_000_000)}x`)).toThrow(/exceed maxTaskCount/);
   });
 
   it('still accepts exactly maxTaskCount rows', () => {
@@ -284,7 +285,12 @@ describe('importCsv — limits hold while the file is being split', () => {
 });
 
 describe('untrusted text: less obvious cases', () => {
-  it.each(['\n=1+1', '＝1+1', '＋1', '－1', '＠cmd'])('escapes a cell starting %j', (value) => {
+  it('guards both ends of a cell that starts with a line break', () => {
+    // The second quote covers the record a `;`-separated spreadsheet starts after the break.
+    expect(escapeCsvValue('\n=1+1')).toBe("'\n'=1+1");
+  });
+
+  it.each(['＝1+1', '＋1', '－1', '＠cmd'])('escapes a cell starting %j', (value) => {
     expect(escapeCsvValue(value)).toBe(`'${value}`);
   });
 
