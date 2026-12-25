@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 //
-// Click-select: a Shift range follows its anchor TASK.
+// Click-select: a Shift range follows its anchor TASK, and a Canvas click moves focus to the row.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createGantt } from '../helpers/create-gantt.js';
-import { toTaskId } from '../../src/types.js';
+import { createCanvasRenderer } from '../../src/render/canvas-renderer.js';
+import { enableClickSelect } from '../../src/interaction/selection.js';
+import { toTaskId, type Task } from '../../src/types.js';
 
 const id = toTaskId;
 const input = (name: string) => ({
@@ -48,5 +50,37 @@ describe('Shift+click range', () => {
     gantt.removeTask(id('b'));
     click(label('d'), { shiftKey: true });
     expect(gantt.getSelection()).toEqual(['d']);
+  });
+});
+
+describe('Canvas click', () => {
+  function canvasChart(hit: { rowIndex: number; hitToggle?: boolean } | undefined) {
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (t, p) => (p in t ? t[p] : (): void => {}),
+    }) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctx);
+    const tasks = ['a', 'b', 'c'].map((n) => ({ ...input(n), createdAt: new Date(), updatedAt: new Date() })) as Task[];
+    const h = createCanvasRenderer(container, { tasks, dependencies: [] });
+    vi.spyOn(h, 'hitTestRow').mockReturnValue(
+      hit && ({ taskId: tasks[hit.rowIndex]!.id, hitToggle: false, onBar: false, onLabel: true, ...hit }),
+    );
+    enableClickSelect(h, () => tasks, {
+      onSelect: () => {}, onToggle: () => {}, onRangeSelect: () => {}, onClear: () => {},
+      density: 'default', getCollapsedIds: () => new Set(),
+    });
+    return h;
+  }
+
+  it('moves focus to the clicked row, so arrow keys continue from it', () => {
+    const h = canvasChart({ rowIndex: 1 });
+    click(h.pointerEventTarget);
+    expect(document.activeElement?.getAttribute('data-task-id')).toBe('b');
+    expect(h.interactionRoot.contains(document.activeElement)).toBe(true);
+  });
+
+  it('leaves focus alone on empty space and on the collapse toggle', () => {
+    const h = canvasChart({ rowIndex: 1, hitToggle: true });
+    click(h.pointerEventTarget);
+    expect(document.activeElement).toBe(document.body);
   });
 });
