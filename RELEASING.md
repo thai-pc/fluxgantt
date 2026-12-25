@@ -36,7 +36,8 @@ the repo is ever recreated:
       — 200 means claimed, 404 means gone.
 - [ ] **A trusted publisher on npmjs.com for each published package** (`@fluxgantt/core`,
       `/react`, `/vue`; package → Settings → Trusted publishing): GitHub Actions, user `thai-pc`,
-      repository `fluxgantt`, workflow `release.yml`, no environment, and **allow `npm publish`**
+      repository `fluxgantt`, workflow `release.yml`, environment `npm` (see below), and
+      **allow `npm publish`**
       (new configurations allow only staged publishing, and expire if nothing publishes within two
       days). There is no npm token. Renaming `release.yml` breaks publishing until npmjs.com is
       updated; a new package needs one manual first publish before it can have a publisher.
@@ -49,6 +50,21 @@ the repo is ever recreated:
       `https://fluxgantt.thai-pc.com`. It lives in its own repository, whose README holds the exact
       settings (see [Docs site (Cloudflare Workers)](#docs-site-cloudflare-workers) below). (GitHub
       Pages is disabled on this repo and its `docs-deploy.yml` workflow is gone; it was never run.)
+
+### The publish job and its environment
+
+`release.yml` builds and packs in a job with no OIDC token, and publishes the tarballs from a job
+that has `id-token: write`, runs no checkout and installs nothing from the repo. That job runs in
+the GitHub environment `npm`.
+
+- [ ] **GitHub: Settings → Environments → `npm` → Deployment branches and tags: selected branches,
+      `master` only.** No required reviewers unless every release should wait for a click.
+- [ ] **npm: environment `npm` on each package's trusted publisher.** A connection cannot be edited:
+      delete it and add it again, allowing `npm publish`. Do this only when a release is due within
+      two days, or the new connection expires unused.
+
+Until the npm side names the environment, the restriction is not enforced by npm: a workflow called
+`release.yml` on another branch could still request a publishing token.
 
 ### A note on the bot's version PR
 
