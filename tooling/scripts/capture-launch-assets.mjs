@@ -14,7 +14,7 @@
 // overrides the output folder.
 //
 // ONE SOURCE FOR THE NUMBERS: `measureSizes()` runs `scripts/size.mjs --json` (size-limit over both the hard and
-// the soft config, all thirteen fixtures in packages/core/size-limit/, the same measurement CI runs) and everything below derives from
+// the soft config, all fourteen fixtures in packages/core/size-limit/, the same measurement CI runs) and everything below derives from
 // it: gallery-2's bars, and every `sz` marker in SYNC_FILES (rewritten in place by
 // `syncCopy()`). The only literals are the two competitor figures, which come from
 // tooling/scripts/measure-competitor-bundles.mjs (needs the npm registry, so not re-run here).
@@ -24,7 +24,7 @@
 // Copy marker syntax, so prose can stay readable while the value is machine-owned:
 //   Markdown:  <!--sz:editable.2-->19.02<!--/sz-->      (key.decimals; unit stays outside)
 //   MDX:       {/*sz:editable.2*/}19.02{/*/sz*/}
-// Keys: hello io render editable theme responsive viewport conflicts edithooks kitchen.
+// Keys: hello io render editable theme responsive viewport conflicts edithooks kitchen everything.
 // Values are KiB (bytes / 1024); size-limit's own console output is decimal kB, which is why a
 // 7.68 kB report reads 7.50 here. Lines ending "— N chars" are re-counted after substitution.
 //
@@ -66,14 +66,14 @@ const sh = (cmd, a) => execFileSync(cmd, a, { stdio: ['ignore', 'ignore', 'inher
 const SIZE_KEYS = [
   ['hello', 'Hello world'], ['io', 'withIo'], ['render', '(static painted'], ['editable', '(editable chart'],
   ['kitchen', 'Kitchen sink'], ['theme', 'withTheme'], ['responsive', 'withResponsive'],
-  ['viewport', 'withViewport'], ['conflicts', 'withConflicts'], ['edithooks', 'withEditHooks'],
+  ['everything', 'Everything composed'], ['viewport', 'withViewport'], ['conflicts', 'withConflicts'], ['edithooks', 'withEditHooks'],
 ];
 /** KiB per key, from `size-limit --json` (gzip bytes / 1024). */
 function measureSizes() {
   const raw = execFileSync('pnpm', ['--filter', '@fluxgantt/core', 'exec', 'node', 'scripts/size.mjs', '--json'], {
     cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
   });
-  // `size.mjs --json` prints the combined hard + soft report (all thirteen fixtures) as one line.
+  // `size.mjs --json` prints the combined hard + soft report (all fourteen fixtures) as one line.
   const json = raw.match(/^\[.*\]$/m)?.[0];
   if (!json) throw new Error('could not find the size-limit JSON report in its output');
   const rows = JSON.parse(json);
