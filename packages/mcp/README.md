@@ -64,8 +64,13 @@ UTC). A date without a time means 00:00, so a date-only `end` is exclusive.
   1,000,000 characters per load, dates in 1970..2100, at least 4 working hours per week, and a
   bound on the calendar days a plan makes the engine walk. A plan near that bound can take tens of
   seconds to schedule with the polyfill, during which the server answers nothing else. Each extra
-  working window per day makes the same plan count for more.
-- Control, bidirectional-override and invisible characters are rejected in ids, names, notes and
-  `meta`.
+  working window per day makes the same plan count for more, and so do holidays: every task or lag
+  is charged the most holidays it could have to step over, so a calendar with a very long closure
+  only takes a small plan.
+- `add_task` and `update_task` reject an `end` before `start`, and an `end` and `duration` that
+  disagree.
+- Control, bidirectional-override, invisible, tag and supplementary variation-selector characters
+  (U+E0100-E01EF, which also rules out ideographic variation sequences) are rejected in ids, names,
+  notes and `meta`. The emoji selectors U+FE0E/FE0F and the joiners are kept.
 - Task names and notes are returned to the model as data. A plan from an untrusted source can
   contain text that tries to instruct the model; review destructive calls in your MCP client.
