@@ -1,5 +1,31 @@
 # @fluxgantt/core
 
+## 0.14.0
+
+### Minor Changes
+
+- fd83748: BREAKING: a finished task (`progress >= 1`) is never critical. It has
+  `isCritical: false`, is left out of `criticalTaskIds`, and is not highlighted or labelled
+  "critical path" in the chart or in exports. This is on by default and there is no option to turn it off.
+  
+  - Slack, early/late dates and `projectEnd` are unchanged, so `slackHours` of 0 no longer implies
+    `isCritical`. Migration: code that needs the old meaning should test `slackHours <= 1e-6` itself.
+  - `criticalTaskIds` can now be empty (every zero-slack task is finished).
+  - A mounted chart recomputes and emits `critical-path:computed` when a progress edit (or its
+    undo/redo) crosses 100% and changes the set.
+  - Summary tasks are judged by their own stored `progress`, not by the progress rolled up from their
+    children. A parent drawn at 100% by `rollup` can still be critical.
+
+### Patch Changes
+
+- 6bbce93: SVG renderer: long charts paint each frame faster. Hidden link handles, the live row labels and the
+  live grid cells are now hidden with paint properties (`fill`, `fill-opacity`, `stroke-opacity`)
+  instead of `opacity`, which created one compositor layer-tree effect per element (at 2000 rows,
+  the main-thread time of a keyboard focus move fell by about 16% with the grid and 32% without it, measured in Chromium).
+  
+  If your own CSS forced the link handles to stay visible with `.fg-task__link-handle { opacity: 1 }`,
+  use `fill-opacity: 1; stroke-opacity: 1` instead. Hiding them with `opacity: 0` still works.
+
 ## 0.13.5
 
 ### Patch Changes
