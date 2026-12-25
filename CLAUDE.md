@@ -29,24 +29,24 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
    - **Ten SOFT fixtures are report-only** (`.size-limit.soft.json`, `size:soft`): measured and printed on every CI run, never failing it. Their old limits stay as reference budgets. The report warns (GitHub `::warning`) when a soft fixture is over its reference limit or grew more than 5% against `size-limit/baselines.json` (the master sizes at the re-base; refresh with `pnpm --filter @fluxgantt/core size:baseline` when a change is deliberate).
    - `pnpm size` (from `packages/core`, or the root via turbo) prints all fourteen fixtures and exits non-zero only if a hard gate fails. `size:headroom` (non-fatal CI step) warns when a hard gate has less than 25% of its allotted headroom (limit minus re-base size) left.
 
-   The Measured column below was re-measured 2026-12-25 on `core@0.14.0`; the dated paragraphs after it are history.
+   The Measured column below was re-measured 2026-12-25 on master `94a69a1` (`core@0.15.0` plus #198); the dated paragraphs after it are history.
 
    | Fixture | Tier | Measured (B / KiB) | Limit |
    |---|---|---|---|
-   | `createGantt()` only (hello world) | **hard** | 9242 / 9.03 | 9.25 KiB |
-   | `+ withRender + withInteraction` | **hard** | 22584 / 22.05 | 22.25 KiB |
-   | kitchen sink (io + render + interaction) | **hard** | 27625 / 26.98 | 27 KiB |
-   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40705 / 39.75 | 41.5 KiB |
-   | `+ withIo` | soft | 14677 / 14.33 | 14 KiB |
-   | `+ withRender` | soft | 16892 / 16.50 | 15 KiB |
-   | `+ withRender + withTheme` | soft | 17586 / 17.17 | 16 KiB |
-   | `+ withRender + withInteraction + withResponsive` | soft | 24052 / 23.49 | 21 KiB |
-   | `+ withRender + withViewport` | soft | 17813 / 17.40 | 16 KiB |
-   | `+ withConflicts` (headless) | soft | 10640 / 10.39 | 10 KiB |
-   | `+ withRender + withEditHooks` | soft | 18308 / 17.88 | 16 KiB |
-   | `+ withRender + withRtl` | soft | 17400 / 16.99 | 15.5 KiB |
-   | `+ withRender + withGrid` | soft | 23521 / 22.97 | 20 KiB |
-   | `+ withRender + withInteraction + withGrid + withGridEditing` | soft | 30246 / 29.54 | 28 KiB |
+   | `createGantt()` only (hello world) | **hard** | 9271 / 9.05 | 9.25 KiB |
+   | `+ withRender + withInteraction` | **hard** | 22642 / 22.11 | 22.25 KiB |
+   | kitchen sink (io + render + interaction) | **hard** | 27566 / 26.92 | 27 KiB |
+   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40721 / 39.77 | 41.5 KiB |
+   | `+ withIo` | soft | 14607 / 14.26 | 14 KiB |
+   | `+ withRender` | soft | 17034 / 16.63 | 15 KiB |
+   | `+ withRender + withTheme` | soft | 17730 / 17.31 | 16 KiB |
+   | `+ withRender + withInteraction + withResponsive` | soft | 24134 / 23.57 | 21 KiB |
+   | `+ withRender + withViewport` | soft | 17990 / 17.57 | 16 KiB |
+   | `+ withConflicts` (headless) | soft | 10666 / 10.42 | 10 KiB |
+   | `+ withRender + withEditHooks` | soft | 18453 / 18.02 | 16 KiB |
+   | `+ withRender + withRtl` | soft | 17537 / 17.13 | 15.5 KiB |
+   | `+ withRender + withGrid` | soft | 23630 / 23.08 | 20 KiB |
+   | `+ withRender + withInteraction + withGrid + withGridEditing` | soft | 30259 / 29.55 | 28 KiB |
 
    Table re-measured 2026-11-13 after the grid-columns seam PR (G0: multi-consumer `handle.paintHooks`, `fixedLabelWidth`, `internal.announce`, the inert Canvas `grid` option and the `part: 'cell'` types). Against master 5440bf3 (gzip bytes): hello world +0 (8380, 68 B left), `+ withRender + withInteraction` 21655 -> 21749 (+94, 11 B left), kitchen sink 26432 -> 26535 (+103, 345 B left); soft fixtures +0 (`+ withIo`, `+ withConflicts`) .. +128 (`+ withRtl`). A feature seam, NOT an exemption claim; it is over the spec's +90 B per hard fixture by 4 / 13 B because the review asked for composition-time registration (hooks see the mount paint, `withRtl` always last, isolated dispatch, a writer that survives unmount), which cost about +14 / +21 B on top of the first cut. The new fourth gate is measured, not compared.
 
