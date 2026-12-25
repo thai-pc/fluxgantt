@@ -275,10 +275,14 @@ export interface FluxGanttGridEmits extends FluxGanttEmits {
 export type FluxGanttGridProps = UseFluxGanttGridConfig;
 
 // @beta
-export type FluxGanttGridRef = FluxGanttRef & GridCapability;
+export type FluxGanttGridRef = FluxGanttRef & GridCapability & {
+    readonly instance: FluxGanttRef['instance'] & GridCapability;
+};
 
 // @public
-export type FluxGanttRef = GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+export type FluxGanttRef = GanttInstance & RenderCapability & ViewportCapability & ThemeCapability & {
+    readonly instance: GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+};
 
 export { GanttConfig }
 

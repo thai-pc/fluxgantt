@@ -1,6 +1,7 @@
 // TaskStore — reactive task collection (spec §5.1 State Layer, §7.2 Task Operations).
 // Headless: state + logic only, no rendering. Reactivity via signals.
 import { signal, type ReadonlySignal } from '../signals.js';
+import { inOrder } from './in-order.js';
 import { toTaskId, type DateInput, type Task, type TaskId } from '../types.js';
 import { normalizeDate } from '../compute/working-calendar.js';
 import { validateTaskDuration } from '../compute/dependency-math.js';
@@ -30,18 +31,18 @@ const parse = (date: DateInput) => normalizeDate(date, 'UTC');
  */
 export class TaskStore {
   readonly #tasks = new Map<TaskId, Task>();
-  // parent -> direct children (unordered); `#pos` restores global insertion order in children().
+  // parent -> direct children (unordered).
   readonly #kids = new Map<TaskId, Set<TaskId>>();
-  readonly #pos = new Map<TaskId, number>();
+  // Insertion position, which reads sort by. Keyed by the object, so that restoring a removed
+  // task puts it back where it was, while a newly added one with the same id goes last.
+  readonly #pos = new WeakMap<Task, number>();
   #seq = 0;
   // Coarse-grained revision for Wave 1. Fine-grained per-task deltas (spec principle 2)
   // will come later via the event layer.
   readonly #rev = signal(0);
 
   constructor(initial?: readonly Task[]) {
-    if (initial) {
-      for (const t of initial) this.#insert({ ...t });
-    }
+    for (const t of initial ?? []) this.#insert({ ...t });
   }
 
   /** Revision signal — read `.value` inside an effect/computed to track every store change. */
@@ -103,16 +104,17 @@ export class TaskStore {
     return task;
   }
 
-  /** Remove a task; cascade-removes all descendants in the hierarchy. */
-  remove(id: TaskId): void {
+  /**
+   * Remove a task; cascade-removes all descendants in the hierarchy. With `only`, the descendants
+   * stay and keep pointing at `id` (history replay, where `id` adopted tasks that named it first).
+   */
+  remove(id: TaskId, only?: boolean): void {
     const root = this.#tasks.get(id);
     if (!root) return;
-    const doomed = this.subtree(id);
-    if (root.parent !== undefined) this.#kids.get(root.parent)?.delete(id);
-    for (const d of doomed) {
+    this.#kids.get(root.parent!)?.delete(id); // no set is keyed by `undefined`
+    for (const d of only ? [id] : this.subtree(id)) {
       this.#tasks.delete(d);
-      this.#pos.delete(d);
-      this.#kids.delete(d);
+      if (!only) this.#kids.delete(d);
     }
     this.#bump();
   }
@@ -137,9 +139,8 @@ export class TaskStore {
 
   clear(): void {
     this.#kids.clear(); // also drops empty sets left by dangling parent ids
-    if (this.#tasks.size === 0) return;
+    if (!this.#tasks.size) return;
     this.#tasks.clear();
-    this.#pos.clear();
     this.#bump();
   }
 
@@ -162,7 +163,7 @@ export class TaskStore {
 
   all(): Task[] {
     this.#track();
-    return [...this.#tasks.values()];
+    return inOrder(this.#pos, this.#tasks.values());
   }
 
   find(predicate: (task: Task) => boolean): Task[] {
@@ -175,8 +176,7 @@ export class TaskStore {
   }
 
   roots(): Task[] {
-    this.#track();
-    return [...this.#tasks.values()].filter((t) => t.parent === undefined);
+    return this.find((t) => t.parent === undefined);
   }
 
   // --- Internal ------------------------------------------------------------
@@ -207,9 +207,9 @@ export class TaskStore {
   /** Insert or replace a task, keeping the parent index and insertion position in step. */
   #put(task: Task): void {
     const prev = this.#tasks.get(task.id);
-    if (!prev) this.#pos.set(task.id, this.#seq++);
+    this.#pos.set(task, this.#pos.get(prev ?? task) ?? this.#seq++);
     if (prev?.parent !== task.parent) {
-      if (prev?.parent !== undefined) this.#kids.get(prev.parent)?.delete(task.id);
+      this.#kids.get(prev?.parent as TaskId)?.delete(task.id);
       if (task.parent !== undefined) {
         const set = this.#kids.get(task.parent);
         if (set) set.add(task.id);
@@ -223,8 +223,6 @@ export class TaskStore {
   #childrenOf(id: TaskId): Task[] {
     const kids = this.#kids.get(id);
     if (!kids) return [];
-    return [...kids]
-      .sort((a, b) => this.#pos.get(a)! - this.#pos.get(b)!)
-      .map((k) => this.#tasks.get(k)!);
+    return inOrder(this.#pos, [...kids].map((k) => this.#tasks.get(k)!));
   }
 }

@@ -111,7 +111,7 @@ export async function recordEvent(page: Page, event: string): Promise<() => Prom
     },
     [event, bucket] as const,
   );
-  return () => page.evaluate((key) => (window as never as Record<string, string[]>)[key], bucket);
+  return () => page.evaluate((key) => (window as never as Record<string, string[]>)[key]!, bucket);
 }
 
 /** Waits for the demo to be mounted and driveable. `#gantt svg` visible alone is not enough —

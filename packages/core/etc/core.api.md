@@ -731,7 +731,7 @@ export class TaskStore {
     get(id: TaskId): Task | undefined;
     // (undocumented)
     has(id: TaskId): boolean;
-    remove(id: TaskId): void;
+    remove(id: TaskId, only?: boolean): void;
     // @deprecated
     restore(task: Task): Task;
     get revision(): ReadonlySignal<number>;

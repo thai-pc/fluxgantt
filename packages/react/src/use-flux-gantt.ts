@@ -11,7 +11,7 @@
 // `destroy()`, and React has no reliable signal to distinguish StrictMode's throwaway unmount
 // from a real final one. `destroy()` remains available on the returned `instance` for a
 // consumer who wants to explicitly hard-close it.
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createGantt } from '@fluxgantt/core';
 import { withRender, type RenderCapability } from '@fluxgantt/core/render';
 import { withInteraction } from '@fluxgantt/core/interaction';
@@ -52,6 +52,46 @@ export interface GanttPlugin<C extends UseFluxGanttConfig, I extends BaseInstanc
   readonly label?: string;
 }
 
+/**
+ * The object ref returned as `ref`. React assigns `current` when the container attaches and
+ * detaches, including from a child's commit that never re-renders the hook's owner, so the chart is
+ * mounted from the setter. The sync is deferred to a microtask: a re-attach of the same element
+ * within one commit (a composed callback ref) is then a no-op.
+ */
+function createContainer(instance: BaseInstance) {
+  let node: HTMLDivElement | null = null;
+  let mounted: HTMLDivElement | null = null;
+  let live = false;
+  const sync = (): void => {
+    if (!live || node === mounted) return;
+    if (mounted) instance.unmount();
+    mounted = node;
+    if (node) instance.mount(node);
+  };
+  return {
+    ref: {
+      get current(): HTMLDivElement | null {
+        return node;
+      },
+      set current(next: HTMLDivElement | null) {
+        node = next;
+        if (live) queueMicrotask(sync);
+      },
+    },
+    sync,
+    /** Call after subscribing: mounting emits synchronously. */
+    start(): void {
+      live = true;
+      sync();
+    },
+    stop(): void {
+      live = false;
+      mounted = null;
+      instance.unmount(); // NOT destroy() — see the module doc-comment above.
+    },
+  };
+}
+
 /** Creates and owns a Gantt instance for the lifetime of the component. */
 export function useFluxGantt(config: UseFluxGanttConfig): UseFluxGanttResult {
   return useGantt(config);
@@ -62,8 +102,6 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
   config: C,
   plugin?: GanttPlugin<C, I>,
 ): { readonly ref: RefObject<HTMLDivElement | null>; readonly instance: I } {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
   // Always-latest callbacks, read only from inside event listeners/effects — never during
   // render. Assigning a ref during render (not reading it) is a well-established, side-effect-
   // free pattern; avoids re-subscribing `instance.on(...)` every time an inline arrow prop
@@ -130,6 +168,7 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
     }
   }
   const instance = instanceRef.current;
+  const [container] = useState(() => createContainer(instance));
 
   // Dev-only: warn if `tasks`/`dependencies` prop identity changes after construction — the
   // uncontrolled contract (resolution #1) makes this a silent no-op otherwise. `useRef(x)`'s
@@ -178,10 +217,6 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
   // a one-frame flash of an empty container before the SVG paints, standard for wrapping
   // imperative rendering libraries.
   useIsomorphicLayoutEffect(() => {
-    const node = containerRef.current;
-    if (!node) return; // container div is always rendered unconditionally by the consumer in
-    // the same render — should not happen in practice.
-
     // Subscribe BEFORE mount(): mount() runs the renderer's reactive effect synchronously,
     // which emits the INITIAL `critical-path:computed` for any initial tasks. Subscribing
     // first ensures that first emit is delivered to `onCriticalPathComputed` (on() works
@@ -211,13 +246,17 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
       ...(plugin?.bridge(instance, configRef) ?? []),
     ];
 
-    instance.mount(node);
+    container.start();
 
     return () => {
       for (const unsub of unsubs) unsub();
-      instance.unmount(); // NOT destroy() — see the module doc-comment above.
+      container.stop();
     };
   }, [instance]);
 
-  return { ref: containerRef, instance };
+  // An owner re-render that attached or replaced the container is applied before paint; a child's
+  // re-render goes through the ref setter alone.
+  useIsomorphicLayoutEffect(() => container.sync());
+
+  return { ref: container.ref, instance };
 }

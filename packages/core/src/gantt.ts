@@ -1412,7 +1412,12 @@ class Gantt implements GanttInstance {
    *  start/end span via the calendar. Used only for the `task:resized` payload, NOT to
    *  detect whether a resize happened (see `#diffAndEmit` / `#spanNs`). */
   #effectiveDuration(task: Task): number {
-    return task.duration ?? differenceInWorkingHours(task.start, task.end, this.#calendar);
+    // Runs after the write, so it must not throw: a span too long to measure reads as Infinity.
+    try {
+      return task.duration ?? differenceInWorkingHours(task.start, task.end, this.#calendar);
+    } catch {
+      return Infinity;
+    }
   }
 
   /** Instant span (end − start) in nanoseconds — translation-invariant, so a move (both
@@ -1504,7 +1509,7 @@ class Gantt implements GanttInstance {
           this.#taskStore.restore(op.task);
           this.#emit('task:added', op.task, meta);
         } else {
-          this.#taskStore.remove(op.task.id);
+          this.#taskStore.remove(op.task.id, true);
           this.#emit('task:removed', op.task.id, meta);
         }
         break;
