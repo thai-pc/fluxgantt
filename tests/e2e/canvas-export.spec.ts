@@ -183,6 +183,9 @@ test.describe('exportSvg in Canvas mode', () => {
       el.scrollTop = 4000;
       el.scrollLeft = 0;
     });
+    // The renderer repaints its virtualized rows in a rAF after the scroll: count nodes only
+    // once that has happened, or the "before" count describes the unscrolled rows.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.getByRole('button', { name: 'Export SVG' }).focus();
     const childrenBefore = await container.evaluate((el) => el.querySelectorAll('*').length);
     const before = await page.evaluate(() => ({

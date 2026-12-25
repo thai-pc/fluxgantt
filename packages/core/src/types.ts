@@ -133,7 +133,7 @@ export interface WorkingHours {
 /** Which weekdays and hours count as work, plus holidays and the time zone. */
 export interface WorkingCalendar {
   workingDays: WeekdayCode[];
-  workingHours: WorkingHours[]; // may contain multiple windows (e.g. a lunch break)
+  workingHours: WorkingHours[]; // may contain multiple windows (e.g. a lunch break); overlaps count once
   holidays: DateInput[];
   timezone: string; // IANA, e.g. "America/New_York"
 }

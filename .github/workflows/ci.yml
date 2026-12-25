@@ -7,12 +7,12 @@ on:
     branches: [master]
 
 concurrency:
-  # One CI run per branch. On a PR, pushing a fixup makes the in-flight run answer a question
-  # nobody is asking any more, so cancel it — unlike `release.yml`, where a cancelled run could
-  # leave a half-updated Version Packages PR, nothing here has side effects worth finishing.
-  # `github.ref` keys per-branch, so a push to master and a PR run never cancel each other.
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # PR runs: one per branch, and a new push cancels the in-flight one, whose answer nobody needs
+  # any more. Push runs on master are never cancelled or queued behind each other (the group is
+  # the commit SHA): release.yml waits for the CI result of each pushed commit, so a cancelled
+  # run would fail Release for that commit and could silently delay a publish.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege, spelled out: the repo default is the `read` set, but a default is a setting
 # someone can widen, and this workflow runs untrusted PR code (`pnpm build` executes package
@@ -59,6 +59,10 @@ jobs:
       - name: Build (packages + example apps)
         run: pnpm build
 
+      - name: "Typecheck (Playwright specs and config, root tsconfig.json)"
+        # After Build: specs may import types from the built packages.
+        run: pnpm typecheck:tests
+
       - name: "Public API reports (committed etc/*.api.md must match the build)"
         # Built from dist/, so it must run after Build. A failure means: run `pnpm api:update` and
         # commit packages/*/etc/*.api.md (CONTRIBUTING.md, "Changing the public API").
@@ -76,7 +80,7 @@ jobs:
       - name: "Bundle size: HARD gates (4 fixtures, fails CI; .size-limit.json)"
         run: pnpm --filter @fluxgantt/core size:hard
 
-      - name: "Bundle size: soft fixtures (8, report-only; warns on over-reference or >5% growth)"
+      - name: "Bundle size: soft fixtures (10, report-only; warns on over-reference or >5% growth)"
         # size.mjs --soft always exits 0; continue-on-error is belt and braces so a crash in the
         # report can never block a merge. The hard step above is the only size gate.
         continue-on-error: true
@@ -237,5 +241,5 @@ jobs:
 
 # NOTE: This workflow build-checks; it never publishes or deploys. Releasing to npm lives in
 # release.yml (changesets opens a "Version Packages" PR; merging it is what publishes). The docs
-# site lives in its own repository, with its own CI, and is deployed by Cloudflare Pages' Git
-# integration there (RELEASING.md -> Docs site).
+# site lives in its own repository, with its own CI, and is deployed to a Cloudflare Worker (static
+# assets) by Workers Builds' Git integration there (RELEASING.md -> Docs site).

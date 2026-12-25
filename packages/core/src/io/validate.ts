@@ -2,6 +2,7 @@
 // csv.ts, kept here instead of duplicated so the two format-specific files stay small and the
 // shared security-limit logic (size/depth/count caps) has ONE implementation to audit.
 import type { DependencyType, TaskConstraint, TaskId, TaskKind } from '../types.js';
+import { validateTaskColor } from '../render/renderer-base.js';
 import { assertParsableDateInput } from './date.js';
 import { IoValidationError, truncateForError } from './errors.js';
 
@@ -19,9 +20,8 @@ const ALL_CONSTRAINT_KINDS = ['asap', 'alap', ...DATED_CONSTRAINT_KINDS] as cons
 
 /** Cheap, deliberately loose secondary guard (spec §5.4) — NOT the authoritative color
  *  whitelist (that lives in the render layer, per `Task.color`'s own doc comment). Rejects
- *  obviously hostile strings so they never reach the store. */
-const COLOR_BLOCKED_CHARS = /[():;<>]/;
-const COLOR_BLOCKED_SUBSTRINGS = ['javascript', 'expression', 'url('];
+ *  obviously hostile strings (`url(` falls to the `(`) so they never reach the store. */
+const COLOR_BLOCKED = /[():;<>]|javascript|expression/i;
 
 export function assertPlainObject(raw: unknown, path: string): asserts raw is Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -30,13 +30,10 @@ export function assertPlainObject(raw: unknown, path: string): asserts raw is Re
 }
 
 export function assertNonEmptyString(raw: unknown, path: string, maxLen: number): string {
-  if (typeof raw !== 'string' || raw.length === 0) {
+  if (typeof raw !== 'string' || !raw) {
     throw new IoValidationError('expected a non-empty string', path);
   }
-  if (raw.length > maxLen) {
-    throw new IoValidationError(`string exceeds max length (${maxLen})`, path);
-  }
-  return raw;
+  return assertString(raw, path, maxLen);
 }
 
 /** Like `assertNonEmptyString` but tolerates an empty string (e.g. `Task.name` has no
@@ -51,26 +48,18 @@ export function assertString(raw: unknown, path: string, maxLen: number): string
   return raw;
 }
 
-export interface FiniteNumberRange {
-  min?: number;
-  max?: number;
-}
-
-export function assertFiniteNumber(raw: unknown, path: string, range: FiniteNumberRange = {}): number {
+/** A bound left out is `undefined`, and no number compares below or above `undefined`. */
+export function assertFiniteNumber(raw: unknown, path: string, min?: number, max?: number): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
     throw new IoValidationError('expected a finite number', path);
   }
-  if (range.min !== undefined && raw < range.min) {
-    throw new IoValidationError(`must be >= ${range.min}`, path);
+  if (raw < min!) {
+    throw new IoValidationError(`must be >= ${min}`, path);
   }
-  if (range.max !== undefined && raw > range.max) {
-    throw new IoValidationError(`must be <= ${range.max}`, path);
+  if (raw > max!) {
+    throw new IoValidationError(`must be <= ${max}`, path);
   }
   return raw;
-}
-
-export function assertFiniteNumberInRange(raw: unknown, min: number, max: number, path: string): number {
-  return assertFiniteNumber(raw, path, { min, max });
 }
 
 export function assertOneOf<T extends string>(raw: unknown, options: readonly T[], path: string): T {
@@ -82,14 +71,9 @@ export function assertOneOf<T extends string>(raw: unknown, options: readonly T[
 
 export function validateColor(raw: unknown, path: string, maxLen: number): string {
   const value = assertString(raw, path, maxLen);
-  if (COLOR_BLOCKED_CHARS.test(value)) {
-    throw new IoValidationError('color contains a disallowed character', path);
-  }
-  const lower = value.toLowerCase();
-  for (const bad of COLOR_BLOCKED_SUBSTRINGS) {
-    if (lower.includes(bad)) {
-      throw new IoValidationError(`color contains a disallowed substring "${bad}"`, path);
-    }
+  // What the renderers paint (incl. `rgb()`/`hsl()`, full match) must survive a round trip.
+  if (!validateTaskColor(value) && COLOR_BLOCKED.test(value)) {
+    throw new IoValidationError('disallowed color', path);
   }
   return value;
 }

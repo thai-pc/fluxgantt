@@ -8,7 +8,7 @@ import type { FluxGanttProps, FluxGanttRef } from './types.js';
  * Note on construction-only props: every `GanttConfig` prop except `theme` and
  * `onTaskChange` (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `locale`,
  * `ariaLabel`, `messages`, `canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `enableCriticalPath`,
- * `schedulingMode`, `historyLimit`, `initialCollapsed`, `rollup`) is read only once, when the underlying `GanttInstance` is created (`GanttInstance` has no
+ * `schedulingMode`, `historyLimit`, `initialCollapsed`, `rollup`, `rtl`) is read only once, when the underlying `GanttInstance` is created (`GanttInstance` has no
  * `setViewMode`/`setDensity`/`setLocale`/`setReadOnly`/`setCalendar`). Changing these props
  * after mount is a no-op. A consumer who needs a prop-driven `viewMode` change (etc.) can force
  * a full remount by changing `<FluxGantt>`'s `key`, e.g.

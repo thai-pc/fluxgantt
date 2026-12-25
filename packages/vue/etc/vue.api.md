@@ -269,7 +269,9 @@ export interface FluxGanttEmits {
 export type FluxGanttProps = GanttConfig;
 
 // @public
-export type FluxGanttRef = GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+export type FluxGanttRef = GanttInstance & RenderCapability & ViewportCapability & ThemeCapability & {
+    readonly instance: GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+};
 
 export { GanttConfig }
 
@@ -306,7 +308,7 @@ export type UseFluxGanttConfig = GanttConfig;
 // @public
 export interface UseFluxGanttResult {
     readonly containerRef: Ref<HTMLDivElement | null>;
-    readonly instance: GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+    readonly instance: FluxGanttRef;
 }
 
 export { ViewMode }

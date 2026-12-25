@@ -10,7 +10,14 @@
 // exceptions are contained, only strings and finite numbers are accepted, text is capped at
 // `MAX_CELL_CHARS` and stripped of controls and bidi overrides. Nothing here builds markup.
 import type { GanttInternal } from '../gantt-internal.js';
-import { differenceInWorkingHours, normalizeDate, workingHoursMeter } from '../compute/working-calendar.js';
+import { getTemporal } from '../internal/temporal.js';
+import {
+  differenceInWorkingHours,
+  nominalDayNs,
+  normalizeDate,
+  workingHoursMeter,
+  NS_PER_HOUR,
+} from '../compute/working-calendar.js';
 import type { RolledUpRow, Task, TaskId, WorkingCalendar } from '../types.js';
 import { MAX_CELL_CHARS, UNSAFE_TEXT, type Column } from './columns.js';
 
@@ -47,16 +54,9 @@ interface Memo {
   pct: Intl.NumberFormat;
 }
 
-/** Working hours in one calendar day (sum of the windows), or 0 when none parse. */
-export const hoursPerDay = (cal: WorkingCalendar): number => {
-  let h = 0;
-  for (const w of cal.workingHours) {
-    const m = /^(\d{2}):(\d{2})$/.exec(w.start);
-    const n = /^(\d{2}):(\d{2})$/.exec(w.end);
-    if (m && n) h += Math.max(0, Number(n[1]) + Number(n[2]) / 60 - Number(m[1]) - Number(m[2]) / 60);
-  }
-  return h;
-};
+/** Working hours in one calendar day (overlapping windows count once). */
+export const hoursPerDay = (cal: WorkingCalendar): number =>
+  Number(nominalDayNs(cal, getTemporal())) / Number(NS_PER_HOUR);
 
 const clean = (s: string): string => s.slice(0, MAX_CELL_CHARS).replace(UNSAFE_TEXT, ' ');
 
@@ -64,7 +64,9 @@ const clean = (s: string): string => s.slice(0, MAX_CELL_CHARS).replace(UNSAFE_T
 export function createGridValues(internal: GanttInternal, unit: () => Unit): GridValues {
   const cal = internal.calendar;
   const locale = internal.config.locale ?? 'en';
-  const hpd = hoursPerDay(cal);
+  // Lazy: it needs Temporal, and composing the grid (during SSR too) must not.
+  let dayHours: number | undefined;
+  const hpd = (): number => (dayHours ??= hoursPerDay(cal));
   const warned = new Set<string>();
   let memo: Memo | undefined;
 
@@ -89,7 +91,7 @@ export function createGridValues(internal: GanttInternal, unit: () => Unit): Gri
           num: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
           unitNum: new Intl.NumberFormat(loc, {
             style: 'unit',
-            unit: u === 'days' && hpd > 0 ? 'day' : 'hour',
+            unit: u === 'days' && hpd() > 0 ? 'day' : 'hour',
             unitDisplay: 'narrow',
             maximumFractionDigits: 1,
           }),
@@ -225,7 +227,7 @@ export function createGridValues(internal: GanttInternal, unit: () => Unit): Gri
       case 'duration': {
         const h = hoursOf(m, t, r);
         if (h === undefined) return '';
-        const n = m.unit === 'days' && hpd > 0 ? h / hpd : h;
+        const n = m.unit === 'days' && hpd() > 0 ? h / hpd() : h;
         return raw ? String(Math.round(n * 1e4) / 1e4) : m.unitNum.format(n);
       }
       default: {

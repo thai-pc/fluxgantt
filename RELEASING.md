@@ -45,11 +45,10 @@ the repo is ever recreated:
       `gh api -X PUT repos/thai-pc/fluxgantt/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`
       — deliberately leaving the token at `read`, because `release.yml` declares the write
       permissions it needs itself.
-- [ ] **The docs site is connected on Cloudflare Pages** and serves
-      `https://fluxgantt.thai-pc.com`. Still outstanding; the site now lives in its own repository
-      and its README holds the exact settings (see
-      [Docs site (Cloudflare Pages)](#docs-site-cloudflare-pages) below). (GitHub Pages is disabled
-      on this repo and its `docs-deploy.yml` workflow is gone; it was never run.)
+- [x] **The docs site is connected** as a Cloudflare Worker (static assets) and serves
+      `https://fluxgantt.thai-pc.com`. It lives in its own repository, whose README holds the exact
+      settings (see [Docs site (Cloudflare Workers)](#docs-site-cloudflare-workers) below). (GitHub
+      Pages is disabled on this repo and its `docs-deploy.yml` workflow is gone; it was never run.)
 
 ### A note on the bot's version PR
 
@@ -70,15 +69,15 @@ publish that had already succeeded (verified 2026-09-24: the run logged `Success
 at 15:07 UTC, the registry served 200 at ~15:14). Read the run log, not the registry, to decide
 whether a publish worked; check the registry afterwards to confirm what consumers get.
 
-## Docs site (Cloudflare Pages)
+## Docs site (Cloudflare Workers)
 
 **Where it lives.** The docs + landing site (Vocs) is **not in this repository**. It was split out
 of `apps/docs` in 2026-11 with `git subtree split`, so its page history is preserved, and now
-lives in its own repository (local checkout `fluxgantt-docs`; GitHub remote expected at
-`thai-pc/fluxgantt-docs`, created by the owner). It deploys to **`https://fluxgantt.thai-pc.com`**
-through Cloudflare Pages' Git integration on that repository: a push to its `main` deploys, its
-PRs get `*.pages.dev` previews. The exact dashboard settings (build command, output directory,
-environment variables) are in that repository's README → Deploy.
+lives in its own repository (local checkout `fluxgantt-docs`,
+[`thai-pc/fluxgantt-docs`](https://github.com/thai-pc/fluxgantt-docs)). It deploys to
+**`https://fluxgantt.thai-pc.com`** as a Cloudflare Worker with static assets, through Workers
+Builds' Git integration on that repository: a push to its `main` deploys. The exact dashboard
+settings (build command, environment variables) are in that repository's README → Deploy.
 
 What stayed here: the product spec (`docs/fluxgantt-spec.md`) and the launch drafts and media
 (`docs/launch/`). Neither is a site page.
@@ -95,7 +94,7 @@ What stayed here: the product spec (`docs/fluxgantt-spec.md`) and the launch dra
    see them and now syncs only this repo's README and `docs/launch/`. Run `pnpm --filter
    @fluxgantt/core size` here and copy the KiB figures into the markers in the docs repo
    (`grep -rn 'sz:' pages` there lists every one: `index.mdx`, `docs/comparison.mdx`,
-   `docs/examples.mdx`). Competitor figures come from
+   `docs/examples.mdx`, `docs/interactions/editing-cells.mdx`). Competitor figures come from
    `node tooling/scripts/measure-competitor-bundles.mjs`, as before.
 3. The site's `/docs/quick-start` snippet is no longer covered by `check-snippet-sync.mjs` (which
    now checks the two READMEs only). If the `#region quickstart` block in
@@ -131,11 +130,11 @@ To inspect what will actually ship in a tarball — the only reliable way to cat
 
 ```bash
 cd packages/core && pnpm pack --pack-destination /tmp
-tar -tzf /tmp/fluxgantt-core-0.1.0.tgz
+tar -tzf /tmp/fluxgantt-core-*.tgz
 
 cd /tmp && mkdir -p consumer-test && cd consumer-test && npm init -y
-npm i /tmp/fluxgantt-core-0.1.0.tgz
-for s in io render interaction theme responsive; do
+npm i /tmp/fluxgantt-core-*.tgz
+for s in io render interaction theme responsive viewport conflicts edit-hooks rtl grid grid-editing; do
   node -e "import('@fluxgantt/core/$s').then(() => console.log('ok $s'))"
 done
 ```
@@ -226,12 +225,9 @@ imports only that folder and installs it with npm, so it cannot open `examples/*
   Runs are serialised by a `concurrency` group, and GitHub keeps only one **pending** run per
   group: a newer run replaces a pending one. That is harmless, because the decision is state-based
   and the next run catches up.
-- **Not bootstrapped (decided 2026-10-15).** The branch does not exist yet, so **every
-  StackBlitz link in the README and on the docs site returns a 404 until the next release.** The examples
-  now import `@fluxgantt/core/viewport`, which `core@0.2.1` does not export, so the generator
-  refuses to build them against the current npm versions; the next release publishes that subpath
-  and its run populates the branch. Until the branch exists, only a version-bump commit or a
-  dispatch creates it (an ordinary master push is a no-op), so the runs stay green meanwhile.
+- **Bootstrapped.** The `stackblitz` branch exists, so the StackBlitz links in the README and on the
+  docs site resolve. If it is ever deleted, only a version-bump commit or a dispatch recreates it
+  (an ordinary master push is a no-op).
 - **PR-time check:** the `stackblitz-examples` job in `ci.yml` does the same clean-room install,
   typecheck and build against `pnpm pack` tarballs of the PR's packages, and `check-stackblitz-links.mjs`
   asserts every README link targets the `stackblitz` branch, a generated folder and a generated `?file=`.

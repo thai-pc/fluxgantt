@@ -49,7 +49,7 @@ export interface UseFluxGanttResult {
    *  because a Vue composable's body runs exactly once per owning component instance
    *  (`setup()` itself only runs once; Vue does not re-invoke it the way React re-invokes a
    *  hook on every render) — see `use-flux-gantt.ts`'s module doc-comment. */
-  readonly instance: GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+  readonly instance: FluxGanttRef;
 }
 
 /**
@@ -101,8 +101,18 @@ export interface FluxGanttEmits {
   (event: 'task-context-requested', payload: TaskContextRequestedPayload): void;
 }
 
-/** Type of the value `<FluxGantt ref="...">` exposes via `setup()`'s `expose()`. */
-export type FluxGanttRef = GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+/**
+ * Type of the value `<FluxGantt ref="...">` exposes via `setup()`'s `expose()`: every chart method,
+ * callable on the ref, plus `instance`. The ref itself is a copy of the bound methods, so pass
+ * `instance` (not the ref) to core mixins such as `withIo`.
+ */
+export type FluxGanttRef = GanttInstance &
+  RenderCapability &
+  ViewportCapability &
+  ThemeCapability & {
+    /** The chart's real `GanttInstance`. */
+    readonly instance: GanttInstance & RenderCapability & ViewportCapability & ThemeCapability;
+  };
 
 // Re-exported for FluxGantt.ts's `PropType<T>` casts (kept here, not inlined, so the prop
 // declaration and this file's own type surface stay adjacent and easy to audit together).

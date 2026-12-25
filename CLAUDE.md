@@ -29,22 +29,24 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
    - **Ten SOFT fixtures are report-only** (`.size-limit.soft.json`, `size:soft`): measured and printed on every CI run, never failing it. Their old limits stay as reference budgets. The report warns (GitHub `::warning`) when a soft fixture is over its reference limit or grew more than 5% against `size-limit/baselines.json` (the master sizes at the re-base; refresh with `pnpm --filter @fluxgantt/core size:baseline` when a change is deliberate).
    - `pnpm size` (from `packages/core`, or the root via turbo) prints all fourteen fixtures and exits non-zero only if a hard gate fails. `size:headroom` (non-fatal CI step) warns when a hard gate has less than 25% of its allotted headroom (limit minus re-base size) left.
 
+   The Measured column below was re-measured 2026-12-25 on `core@0.14.0`; the dated paragraphs after it are history.
+
    | Fixture | Tier | Measured (B / KiB) | Limit |
    |---|---|---|---|
-   | `createGantt()` only (hello world) | **hard** | 9246 / 9.03 | 9.25 KiB |
-   | `+ withRender + withInteraction` | **hard** | 22566 / 22.04 | 22.25 KiB |
-   | kitchen sink (io + render + interaction) | **hard** | 27425 / 26.78 | 27 KiB |
-   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40496 / 39.55 | 41.5 KiB |
-   | `+ withIo` | soft | 13525 / 13.21 | 14 KiB |
-   | `+ withRender` | soft | 16048 / 15.67 | 15 KiB |
-   | `+ withRender + withTheme` | soft | 16742 / 16.35 | 16 KiB |
-   | `+ withRender + withInteraction + withResponsive` | soft | 23256 / 22.71 | 21 KiB |
-   | `+ withRender + withViewport` | soft | 16967 / 16.57 | 16 KiB |
-   | `+ withConflicts` (headless) | soft | 10322 / 10.08 | 10 KiB |
-   | `+ withRender + withEditHooks` | soft | 17478 / 17.07 | 16 KiB |
-   | `+ withRender + withRtl` | soft | 16542 / 16.15 | 15.5 KiB |
-   | `+ withRender + withGrid` | soft | 22533 / 22.00 | 20 KiB |
-   | `+ withRender + withInteraction + withGrid + withGridEditing` | soft | 29336 / 28.65 | 28 KiB |
+   | `createGantt()` only (hello world) | **hard** | 9242 / 9.03 | 9.25 KiB |
+   | `+ withRender + withInteraction` | **hard** | 22584 / 22.05 | 22.25 KiB |
+   | kitchen sink (io + render + interaction) | **hard** | 27625 / 26.98 | 27 KiB |
+   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40705 / 39.75 | 41.5 KiB |
+   | `+ withIo` | soft | 14677 / 14.33 | 14 KiB |
+   | `+ withRender` | soft | 16892 / 16.50 | 15 KiB |
+   | `+ withRender + withTheme` | soft | 17586 / 17.17 | 16 KiB |
+   | `+ withRender + withInteraction + withResponsive` | soft | 24052 / 23.49 | 21 KiB |
+   | `+ withRender + withViewport` | soft | 17813 / 17.40 | 16 KiB |
+   | `+ withConflicts` (headless) | soft | 10640 / 10.39 | 10 KiB |
+   | `+ withRender + withEditHooks` | soft | 18308 / 17.88 | 16 KiB |
+   | `+ withRender + withRtl` | soft | 17400 / 16.99 | 15.5 KiB |
+   | `+ withRender + withGrid` | soft | 23521 / 22.97 | 20 KiB |
+   | `+ withRender + withInteraction + withGrid + withGridEditing` | soft | 30246 / 29.54 | 28 KiB |
 
    Table re-measured 2026-11-13 after the grid-columns seam PR (G0: multi-consumer `handle.paintHooks`, `fixedLabelWidth`, `internal.announce`, the inert Canvas `grid` option and the `part: 'cell'` types). Against master 5440bf3 (gzip bytes): hello world +0 (8380, 68 B left), `+ withRender + withInteraction` 21655 -> 21749 (+94, 11 B left), kitchen sink 26432 -> 26535 (+103, 345 B left); soft fixtures +0 (`+ withIo`, `+ withConflicts`) .. +128 (`+ withRtl`). A feature seam, NOT an exemption claim; it is over the spec's +90 B per hard fixture by 4 / 13 B because the review asked for composition-time registration (hooks see the mount paint, `withRtl` always last, isolated dispatch, a writer that survives unmount), which cost about +14 / +21 B on top of the first cut. The new fourth gate is measured, not compared.
 
@@ -78,7 +80,7 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
 
    Decision log: 2026-11 re-base: 9 / 19.5 / 24 KiB -> 8.25 / 21.25 / 26.25 KiB (hello world was tightened, the other two loosened). Arithmetic: 7526 B x 1.10 = 8279 B -> 8.25 KiB (8448 B, +12.2%); 19616 B x 1.10 = 21578 B -> 21.25 KiB (21760 B, +10.9%); 24421 B x 1.10 = 26863 B -> 26.25 KiB (26880 B, +10.1%).
 
-   **Headline sizes EXCLUDE the Temporal polyfill.** Core reads `globalThis.Temporal` and bundles no polyfill. Runtimes without native Temporal need `@js-temporal/polyfill` (peer dependency, optional at runtime): Node 22/24 and older browsers (checked 2026-11-12: Playwright Chromium 153, Firefox 155 and WebKit 26.6 all expose `Temporal` natively, Node 24.21 does not; re-check before each release). The polyfill is ~45.8 KiB gzip (46,863 B: `@js-temporal/polyfill@0.5.1` plus its `jsbi` dependency, esbuild-minified ESM, gzip -9), so on such a runtime the "7.35 KiB" hello world is ~53 KiB in total, and an editable chart ~65 KiB. Any size claim in the README, docs or launch copy must say "excluding the Temporal polyfill" and give that figure. The competitor figures (dhtmlx, Frappe) do not need a polyfill.
+   **Headline sizes EXCLUDE the Temporal polyfill.** Core reads `globalThis.Temporal` and bundles no polyfill. Runtimes without native Temporal need `@js-temporal/polyfill` (peer dependency, optional at runtime): Node 22/24 and older browsers (checked 2026-11-12: Playwright Chromium 153, Firefox 155 and WebKit 26.6 all expose `Temporal` natively, Node 24.21 does not; re-check before each release). The polyfill is ~45.8 KiB gzip (46,863 B: `@js-temporal/polyfill@0.5.1` plus its `jsbi` dependency, esbuild-minified ESM, gzip -9), so on such a runtime the ~9 KiB hello world is ~55 KiB in total, and an editable chart ~68 KiB. Any size claim in the README, docs or launch copy must say "excluding the Temporal polyfill" and give that figure. The competitor figures (dhtmlx, Frappe) do not need a polyfill.
 
    History, the measured lever passes and the lessons (including the template-literal CSS trap) are in `.claude/rules/size-history.md`; read it before trying to shave bytes.
 6. **Tier-gate correctly** — MIT core keeps critical path, all wrappers (React/Vue/Svelte/Angular) and basic/custom grid columns. Pro (perpetual, planned, not yet on sale) = resources/leveling, baselines, constraints, MS Project XML, PDF branding. No watermark. Don't cram Pro code into `core`. The hosted Cloud tier (multiplayer/AI auto-schedule) is **not committed** since the 2026-11 strategy revision — see `.claude/rules/project-overview.md`.
@@ -118,11 +120,9 @@ facade/mixin split, theming, i18n scaffold, responsive/touch, and the size budge
 
 Releases are now routine: land a changeset, and merging the bot's "Version Packages" PR publishes.
 The docs site is **its own repository** (split out of `apps/docs` with history, 2026-11) and is
-hosted on **Cloudflare Pages at `https://fluxgantt.thai-pc.com` once the owner connects the
-project** (Git integration on that repo: push to its `main` deploys, PRs get previews). A feature
-PR that changes documented behaviour needs a matching docs-repo PR. Until the site is live
-every link to it in the repo (including the `homepage` field of all three published packages) is
-dead. See `RELEASING.md` → Docs site. No Pro yet unless explicitly requested.
+live at `https://fluxgantt.thai-pc.com`, a Cloudflare Worker (static assets) deployed by pushing to
+that repo's `main`. A feature PR that changes documented behaviour needs a matching docs-repo PR.
+See `RELEASING.md` → Docs site. No Pro yet unless explicitly requested.
 
 **2026-11 strategy revision** (owner-approved, from `.claude/work/audit-architecture-fable.md` S1/S3/S4):
 the MIT-tier rivals are DHTMLX Gantt 10 Community, SVAR Gantt and Bryntum 8 Community, not Frappe;

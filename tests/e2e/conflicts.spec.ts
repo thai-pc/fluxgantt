@@ -10,7 +10,15 @@ import { DEFAULT_PIXELS_PER_DAY, centreOf, mouseDrag } from '../helpers/drag.js'
 // The event fires from a MICROTASK after the mutation, so every read polls instead of asserting
 // synchronously. "No event" assertions wait a few frames first so a late emission cannot slip past.
 
-type Payload = { kind: string; to?: string; from?: string; dependencyType?: string; taskId?: string; parentId?: string; edge?: string }[];
+type Payload = {
+  kind: string;
+  to?: string | undefined;
+  from?: string | undefined;
+  dependencyType?: string | undefined;
+  taskId?: string | undefined;
+  parentId?: string | undefined;
+  edge?: string | undefined;
+}[];
 
 async function open(page: Page, query = ''): Promise<void> {
   await page.goto(`/conflicts.html${query}`);
