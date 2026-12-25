@@ -839,7 +839,12 @@ export function createCanvasRenderer(
   // `position: sticky` so it stays pinned at `container`'s visible top edge as `container`
   // itself scrolls. This unconditionally sets `container`'s own height/overflow, a deliberate,
   // documented Canvas-mode-only mount() contract change (see this file's header comment and
-  // that spec's §4.1 for the full rationale) — SVG mode has no equivalent and is unaffected.
+  // that spec's §4.1 for the full rationale) — SVG mode has no equivalent and is unaffected. The host's
+  // own inline values are put back by `destroy()` (and by a failed construction).
+  const { height: hostHeight, overflowY: hostOverflowY } = container.style;
+  const restoreContainer = (): void => {
+    Object.assign(container.style, { height: hostHeight, overflowY: hostOverflowY });
+  };
   container.style.overflowY = 'auto';
 
   const canvas = document.createElement('canvas');
@@ -878,6 +883,7 @@ export function createCanvasRenderer(
     // error" state is itself a defensive-programming/DoS-adjacent failure mode.
     canvas.remove();
     labels.remove();
+    restoreContainer();
     throw new Error('canvas-renderer: 2D context unavailable');
   }
   // Re-bound with a non-nullable declared type (not a narrowing) — TypeScript does not
@@ -1009,6 +1015,7 @@ export function createCanvasRenderer(
     labels.remove();
     spacerEl.remove();
     a11yLayer.remove();
+    restoreContainer();
     throw err;
   }
 
@@ -1061,6 +1068,7 @@ export function createCanvasRenderer(
       labels.remove();
       spacerEl.remove();
       a11yLayer.remove();
+      restoreContainer();
     },
     getTimeScale(): TimeScale {
       // No `destroyed` guard needed — returns the last render's TimeScale (harmless, pure
