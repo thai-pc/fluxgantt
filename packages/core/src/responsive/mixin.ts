@@ -456,6 +456,18 @@ export function withResponsive<T extends GanttInstance>(
     labelColumnWidth = DEFAULT_LABEL_COLUMN_WIDTH; // a new handle paints the default
     applyCoarse();
     observeContainer();
+    // `unmount()`, a remount and `destroy()` all end in the handle's own `destroy()`, and nothing
+    // else announces them: the container is the host's, so give it back with it.
+    const handle = internal.mountOf()?.handle;
+    if (!handle) return;
+    const release = handle.destroy;
+    handle.destroy = () => {
+      observer?.disconnect();
+      observer = undefined;
+      labelColumnWidth = DEFAULT_LABEL_COLUMN_WIDTH;
+      teardownCoarse();
+      release.call(handle);
+    };
   });
 
   const capability: ResponsiveCapability = {
