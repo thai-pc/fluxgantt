@@ -12,7 +12,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  ...(process.env.CI ? { workers: 1 } : {}),
   reporter: process.env.CI ? 'github' : 'list',
   webServer: {
     command: `pnpm --filter plain-html-demo dev --port ${PORT} --strictPort`,
@@ -40,6 +40,14 @@ export default defineConfig({
       // up (via `testDir` globbing) and its WebKit-only assertions would legitimately fail here.
       testIgnore: ['canvas-renderer-webkit-dimension-guard.spec.ts', 'canvas-export-webkit.spec.ts'],
       use: { ...devices['Desktop Chrome'] },
+      // Playwright's default `threshold` (0.2, per-pixel colour distance) hides faint ink: grid
+      // lines, weekend shading and the today highlight could all disappear without a failure.
+      // Baselines are per platform and each platform renders its own, so a tight comparison is
+      // safe; `maxDiffPixels` only absorbs a few stray antialiasing pixels.
+      expect: {
+        toHaveScreenshot: { threshold: 0.01, maxDiffPixels: 10 },
+        toMatchSnapshot: { threshold: 0.01, maxDiffPixels: 10 },
+      },
     },
     {
       name: 'a11y',
