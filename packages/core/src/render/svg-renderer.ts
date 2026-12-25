@@ -22,6 +22,7 @@ import {
   deriveTimeRange,
   layoutDependencyPath,
   layoutRows,
+  rovingIndex,
   isTreeLayout,
   layoutTaskBar,
   progressFillWidth,
@@ -354,6 +355,7 @@ export function createSvgRenderer(
   // Same contract as `currentTimeScale`: the label-column width the last render actually
   // painted with, so `getLabelColumnWidth()` never has to re-derive the resolution below.
   let currentLabelColumnWidth = LABEL_COLUMN_WIDTH;
+  let seen: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
   // Set as the last step of a full render() and cleared as its first, so a render that threw never
   // leaves a closure over a half-built DOM.
   // Moves the row focus frame (to `id`'s row, default the rendered focus); set by every full render.
@@ -562,9 +564,14 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     });
 
     const showLinkHandles = currentOptions.showLinkHandles ?? true;
-    // `focusedTaskId` falls back to the FIRST row when unset (spec §4.5 point 3) — before any
-    // keyboard interaction has happened, the grid must still be exactly one native Tab stop.
-    let focusedTaskId = currentInput.focusedTaskId ?? rows[0]?.task.id;
+    // The first row when unset (spec §4.5 point 3): the grid is always exactly one native Tab stop,
+    // also after the focused row was collapsed away or removed (`rovingIndex`).
+    const roving = (id: TaskId | undefined) => {
+      const found = rows[rovingIndex(rows, currentInput.tasks, id, seen)]?.task.id;
+      if (!id || found === id) seen = rows;
+      return found;
+    };
+    let focusedTaskId = roving(currentInput.focusedTaskId);
 
     const defs = el('defs', {});
     defs.append(
@@ -958,7 +965,7 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
       });
     };
     // Focus restoration (spec §4.5 point 4), after every element is appended: the roving tab stop IS the
-    // focused row, so it is found by its `tabindex` (none for a stale id: nothing is focused). Only ever
+    // focused row, so it is found by its `tabindex` (none without rows). Only ever
     // restored, never grabbed. `preventScroll`: a native focus() on a row scrolls the container itself
     // (Firefox resets BOTH offsets to 0, Chromium scrolls vertically when the row is off screen, WebKit
     // does not); the keyboard path reveals the row explicitly (keyboard-nav `revealFocusedRow`).
@@ -968,7 +975,7 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     patch = (ids, focus) => {
       const had = svg.contains(document.activeElement);
       selectedIds = new Set(ids);
-      focusedTaskId = focus ?? rows[0]?.task.id; // same fallback as above
+      focusedTaskId = roving(focus);
       // Rebuild exactly the rows whose painted selection/focus state differs from the new one. An id
       // with no row (hidden under a collapsed ancestor, stale) never matches, as in a full render.
       const rebuilt: SVGElement[] = [];

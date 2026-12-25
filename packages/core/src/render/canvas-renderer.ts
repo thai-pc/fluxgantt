@@ -110,6 +110,7 @@ import {
   deriveTimeRange,
   layoutDependencyPath,
   layoutRows,
+  rovingIndex,
   isTreeLayout,
   layoutTaskBar,
   progressFillWidth,
@@ -832,6 +833,7 @@ export function createCanvasRenderer(
   // (only reachable when `rows` is empty) — both must still trigger the very first auto-scroll.
   const NEVER_RENDERED = Symbol('canvas-renderer:never-rendered');
   let lastFocusedTaskId: TaskId | undefined | typeof NEVER_RENDERED = NEVER_RENDERED;
+  let seenRows: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
 
   // `container` is now the REAL scroll viewport (fix #37, spec §4.1) — canvas becomes
   // `position: sticky` so it stays pinned at `container`'s visible top edge as `container`
@@ -1315,8 +1317,11 @@ export function createCanvasRenderer(
     // if a keyboard ArrowDown just moved focus past the bottom of the current window, this
     // adjusts `container.scrollTop` FIRST, so the window this frame paints/materializes is the
     // one that actually contains the newly-focused row, not the stale pre-navigation one.
-    const focusedTaskId = state.input.focusedTaskId ?? rows[0]?.task.id;
-    const focusedIndex = rows.findIndex((r) => r.task.id === focusedTaskId);
+    // Always a visible row, also after the focused one was collapsed away or removed (`rovingIndex`).
+    const roving = rovingIndex(rows, state.input.tasks, state.input.focusedTaskId, seenRows);
+    if (!state.input.focusedTaskId || rows[roving]?.task.id === state.input.focusedTaskId) seenRows = rows;
+    const focusedTaskId = rows[roving]?.task.id;
+    const focusedIndex = rows[roving] ? roving : -1;
     // Only auto-scroll to reveal the focused row when focus actually CHANGED since the last
     // render (see `lastFocusedTaskId`'s own comment above) — otherwise a plain scroll/resize-
     // triggered repaint would fight the very scroll it exists to reflect.

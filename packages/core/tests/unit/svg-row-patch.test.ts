@@ -149,10 +149,10 @@ describe('row patch: focus (T2, T8)', () => {
     outside.remove();
   });
 
-  it('a stale focus id leaves zero tab stops and does not throw', () => {
+  it('a stale focus id keeps one tab stop and does not throw', () => {
     const h = createSvgRenderer(container, input(), {});
     expect(() => h.update(input([], id('gone')))).not.toThrow();
-    expect(tabStops(h)).toBe(0);
+    expect(tabStops(h)).toBe(1);
     h.update(input([], id('b')));
     expect(tabStops(h)).toBe(1);
   });
