@@ -248,5 +248,5 @@ describe('property: exactly-once delivery with a re-entrant listener', () => {
       ),
       { numRuns: 40 },
     );
-  });
+  }, 120_000); // 40 mounted charts: close to the default 30 s on a loaded CI runner
 });
