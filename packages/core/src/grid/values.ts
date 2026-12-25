@@ -64,7 +64,9 @@ const clean = (s: string): string => s.slice(0, MAX_CELL_CHARS).replace(UNSAFE_T
 export function createGridValues(internal: GanttInternal, unit: () => Unit): GridValues {
   const cal = internal.calendar;
   const locale = internal.config.locale ?? 'en';
-  const hpd = hoursPerDay(cal);
+  // Lazy: it needs Temporal, and composing the grid (during SSR too) must not.
+  let dayHours: number | undefined;
+  const hpd = (): number => (dayHours ??= hoursPerDay(cal));
   const warned = new Set<string>();
   let memo: Memo | undefined;
 
@@ -89,7 +91,7 @@ export function createGridValues(internal: GanttInternal, unit: () => Unit): Gri
           num: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
           unitNum: new Intl.NumberFormat(loc, {
             style: 'unit',
-            unit: u === 'days' && hpd > 0 ? 'day' : 'hour',
+            unit: u === 'days' && hpd() > 0 ? 'day' : 'hour',
             unitDisplay: 'narrow',
             maximumFractionDigits: 1,
           }),
@@ -225,7 +227,7 @@ export function createGridValues(internal: GanttInternal, unit: () => Unit): Gri
       case 'duration': {
         const h = hoursOf(m, t, r);
         if (h === undefined) return '';
-        const n = m.unit === 'days' && hpd > 0 ? h / hpd : h;
+        const n = m.unit === 'days' && hpd() > 0 ? h / hpd() : h;
         return raw ? String(Math.round(n * 1e4) / 1e4) : m.unitNum.format(n);
       }
       default: {

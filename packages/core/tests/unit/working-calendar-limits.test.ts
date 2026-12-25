@@ -13,6 +13,7 @@ import {
 } from '../../src/compute/working-calendar.js';
 import { computeCriticalPath } from '../../src/compute/critical-path.js';
 import { hoursPerDay } from '../../src/grid/values.js';
+import { withGrid } from '../../src/grid/mixin.js';
 import { toTaskId, type Task, type WorkingCalendar } from '../../src/types.js';
 
 const NY: WorkingCalendar = { ...DEFAULT_CALENDAR, timezone: 'America/New_York' };
@@ -79,4 +80,13 @@ describe('overlapping workingHours windows count once', () => {
     }
     expect(hoursPerDay(c)).toBe(8);
   });
+});
+
+it('composing the grid does not need Temporal (server rendering)', () => {
+  vi.stubGlobal('Temporal', undefined);
+  try {
+    expect(() => withGrid(createGantt({ tasks: [] }))).not.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
