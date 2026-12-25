@@ -167,6 +167,13 @@ describe('start', () => {
 });
 
 describe('end', () => {
+  it('a window nested in another does not shorten the day', () => {
+    const workingHours = [{ start: '09:00', end: '17:00' }, { start: '10:00', end: '11:00' }];
+    const g = setup([t('a')], { calendar: CAL('UTC', { workingHours }) });
+    g.edit('a', 'end', '2026-01-09');
+    expect(iso(g, g.gantt.getTask(toTaskId('a'))!.end)).toBe(iso(g, '2026-01-09T17:00:00Z'));
+  });
+
   it('snaps back to a working day, ends at the last working window and rewrites duration with the end', () => {
     const g = setup([t('a')], { calendar: CAL('UTC') });
     const p = g.edit('a', 'end', '2026-01-18'); // Sunday -> Friday the 16th

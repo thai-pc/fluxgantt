@@ -10,7 +10,14 @@
 // exceptions are contained, only strings and finite numbers are accepted, text is capped at
 // `MAX_CELL_CHARS` and stripped of controls and bidi overrides. Nothing here builds markup.
 import type { GanttInternal } from '../gantt-internal.js';
-import { differenceInWorkingHours, normalizeDate, workingHoursMeter } from '../compute/working-calendar.js';
+import { getTemporal } from '../internal/temporal.js';
+import {
+  differenceInWorkingHours,
+  nominalDayNs,
+  normalizeDate,
+  workingHoursMeter,
+  NS_PER_HOUR,
+} from '../compute/working-calendar.js';
 import type { RolledUpRow, Task, TaskId, WorkingCalendar } from '../types.js';
 import { MAX_CELL_CHARS, UNSAFE_TEXT, type Column } from './columns.js';
 
@@ -47,16 +54,9 @@ interface Memo {
   pct: Intl.NumberFormat;
 }
 
-/** Working hours in one calendar day (sum of the windows), or 0 when none parse. */
-export const hoursPerDay = (cal: WorkingCalendar): number => {
-  let h = 0;
-  for (const w of cal.workingHours) {
-    const m = /^(\d{2}):(\d{2})$/.exec(w.start);
-    const n = /^(\d{2}):(\d{2})$/.exec(w.end);
-    if (m && n) h += Math.max(0, Number(n[1]) + Number(n[2]) / 60 - Number(m[1]) - Number(m[2]) / 60);
-  }
-  return h;
-};
+/** Working hours in one calendar day (overlapping windows count once). */
+export const hoursPerDay = (cal: WorkingCalendar): number =>
+  Number(nominalDayNs(cal, getTemporal())) / Number(NS_PER_HOUR);
 
 const clean = (s: string): string => s.slice(0, MAX_CELL_CHARS).replace(UNSAFE_TEXT, ' ');
 
