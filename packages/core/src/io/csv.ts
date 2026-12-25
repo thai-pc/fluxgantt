@@ -52,21 +52,22 @@ const REQUIRED_CSV_COLUMNS: readonly CsvColumn[] = [
   'type',
 ];
 
-/** Cell first-character trigger set for CSV formula-injection escaping (security.md §2,
- *  spec §5.2). Always-on, no opt-out. */
-const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@', '\t', '\r', '\n', '＝', '＋', '－', '＠'];
-/** A spreadsheet whose list separator is `;` splits inside our quotes, so what follows one can start
- *  a cell of its own. */
-const AFTER_SEMICOLON = /;(?=[=+\-@\t＝＋－＠])/g;
+/**
+ * Where a spreadsheet could start reading a formula (security.md §2, spec §5.2). Always-on, no
+ * opt-out: the start of the cell; and, since a spreadsheet whose list separator is `;` splits inside
+ * our quotes, after a `;` (a new cell) or a line break (a new record). Quotes in between do not help
+ * there: they open a quoted cell whose content is still the formula.
+ */
+const FORMULA_START = /^(?=[=+\-@\t\r\n＝＋－＠])|(?<=[;\r\n])(?="*[=+\-@\t＝＋－＠])/g;
 
 /**
- * Prefix a literal `'` so Excel/Sheets treats the cell as text, never a formula.
+ * Prefix a literal `'` so Excel/Sheets treats the cell as text, never a formula. The same `'` is
+ * added after a `;` or a line break inside the value when a trigger character follows it.
  *
  * @beta
  */
 export function escapeCsvValue(value: string): string {
-  const safe = value.replace(AFTER_SEMICOLON, ";'");
-  return safe.length > 0 && FORMULA_TRIGGER_CHARS.includes(safe[0]!) ? `'${safe}` : safe;
+  return value.replace(FORMULA_START, "'");
 }
 
 // NOTE (security review B1): there is deliberately NO `unescapeCsvValue`. Import takes every
@@ -113,7 +114,8 @@ function cellValue(task: Task, col: CsvColumn, timezone: string): string {
     case 'end':
       return dateInputToIso(task.end, timezone);
     case 'duration':
-      return task.duration === undefined ? '' : String(task.duration);
+      // `importCsv` rejects a non-finite number, so it is written as "not set".
+      return Number.isFinite(task.duration) ? String(task.duration) : '';
     case 'progress':
       return String(task.progress);
     case 'type':
@@ -143,7 +145,8 @@ function rfc4180Quote(value: string): string {
 /**
  * Validates a CSV string and returns `{ tasks }` ready to feed `createGantt({ tasks })`.
  * Header row required, order-independent; unknown extra columns are silently ignored;
- * missing required columns (`id,name,start,end,progress,type`) throw. Throws
+ * missing required columns (`id,name,start,end,progress,type`) throw. A leading byte order mark and
+ * blank lines at the end are ignored. Throws
  * `IoValidationError` on anything malformed — atomically (see spec §3.2's "reject, not
  * best-effort" contract, same posture as `importJson`).
  */
@@ -156,11 +159,10 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
     );
   }
 
-  const rows = parseRfc4180(csv, limits.maxTaskCount);
-  if (rows.length === 0) {
+  if (!csv.trim()) {
     throw new IoValidationError('csv has no header row', '$');
   }
-
+  const rows = parseRfc4180(csv, limits.maxTaskCount);
   const header = rows[0]!;
   const columnIndex = new Map<CsvColumn, number>();
   header.forEach((name, i) => {
@@ -177,9 +179,6 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
   }
 
   const dataRows = rows.slice(1);
-  if (dataRows.length > limits.maxTaskCount) {
-    throw new IoValidationError(`csv rows exceed maxTaskCount (${limits.maxTaskCount})`, '$');
-  }
 
   const seenIds = new Set<string>();
   const result: TaskInput[] = [];
@@ -246,71 +245,60 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
 }
 
 /**
- * Hand-rolled RFC-4180 state machine — handles quoted fields with embedded
- * commas/quotes/newlines. Accepts both `\r\n` and bare `\n` row separators (lenient-in).
+ * RFC-4180 splitter — handles quoted fields with embedded commas/quotes/newlines. Accepts `\r\n`,
+ * `\n` and `\r` row separators (lenient-in), a leading byte order mark and blank lines at the end.
+ *
+ * A quote opens a quoted field only at its start; elsewhere in an unquoted field it is an ordinary
+ * character. An unterminated quoted field, or anything but a separator after the closing quote, is
+ * rejected: guessing there silently merges rows.
  */
 function parseRfc4180(csv: string, maxTaskCount: number): string[][] {
   // Checked while splitting: a file of bare newlines or commas ran out of memory before the row limit
   // below was ever looked at.
   const maxCells = Math.max(maxTaskCount * 20, 100_000);
   let cells = 0;
-  const tooBig = (): never => {
-    throw new IoValidationError(`csv rows exceed maxTaskCount (${maxTaskCount}) or ${maxCells} cells`, '$');
-  };
   const rows: string[][] = [];
   let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  let i = 0;
-  const len = csv.length;
+  // Where an unquoted field ends.
+  const stop = /[,\r\n]|$/g;
+  // A byte order mark (Excel writes one) is not part of the first header name.
+  let start = +(csv[0] === '\uFEFF');
+  // Blank lines at the end are not rows. A loop, not a `$`-anchored regex, which is quadratic.
+  let len = csv.length;
+  while ('\r\n'.includes(csv[len - 1]!)) len -= 1;
+  const input = csv.slice(0, len);
 
-  while (i < len) {
-    const ch = csv[i]!;
-    if (inQuotes) {
-      if (ch === '"') {
-        if (csv[i + 1] === '"') {
-          field += '"';
-          i += 2;
-          continue;
-        }
-        inQuotes = false;
-        i += 1;
-        continue;
+  for (;;) {
+    let end = start;
+    let value: string;
+    if (input[start] === '"') {
+      // To the first quote that is not doubled. `indexOf`, not a regex: a repeated group runs out of
+      // stack on a few million doubled quotes.
+      do end = input.indexOf('"', end + 1) + 1;
+      while (end && input[end] === '"');
+      // Unterminated: point back at the opening quote, which is not a separator.
+      end ||= start;
+      value = input.slice(start + 1, end - 1).replaceAll('""', '"');
+    } else {
+      stop.lastIndex = start;
+      end = stop.exec(input)!.index;
+      value = input.slice(start, end);
+    }
+    row.push(value);
+
+    const next = input[end];
+    if (next !== ',') {
+      if (next && !/[\r\n]/.test(next)) {
+        // Unterminated, or followed by something other than a separator.
+        throw new IoValidationError('bad quote', `$.rows[${rows.length + 1}]`);
       }
-      field += ch;
-      i += 1;
-      continue;
-    }
-
-    if (ch === '"') {
-      inQuotes = true;
-      i += 1;
-      continue;
-    }
-    if (ch === ',') {
-      if (++cells > maxCells) tooBig();
-      row.push(field);
-      field = '';
-      i += 1;
-      continue;
-    }
-    if (ch === '\r' || ch === '\n') {
-      row.push(field);
-      field = '';
       rows.push(row);
-      if (rows.length > maxTaskCount + 1 || ++cells > maxCells) tooBig();
       row = [];
-      i += ch === '\r' && csv[i + 1] === '\n' ? 2 : 1;
-      continue;
     }
-    field += ch;
-    i += 1;
+    if (rows.length > maxTaskCount + 1 || ++cells > maxCells) {
+      throw new IoValidationError(`csv rows exceed maxTaskCount (${maxTaskCount}) or ${maxCells} cells`, '$');
+    }
+    if (!next) return rows;
+    start = end + (next === '\r' && input[end + 1] === '\n' ? 2 : 1);
   }
-
-  // Final field/row, if any content remains without a trailing newline.
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
 }

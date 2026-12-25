@@ -2,6 +2,7 @@
 // csv.ts, kept here instead of duplicated so the two format-specific files stay small and the
 // shared security-limit logic (size/depth/count caps) has ONE implementation to audit.
 import type { DependencyType, TaskConstraint, TaskId, TaskKind } from '../types.js';
+import { validateTaskColor } from '../render/renderer-base.js';
 import { assertParsableDateInput } from './date.js';
 import { IoValidationError, truncateForError } from './errors.js';
 
@@ -19,9 +20,8 @@ const ALL_CONSTRAINT_KINDS = ['asap', 'alap', ...DATED_CONSTRAINT_KINDS] as cons
 
 /** Cheap, deliberately loose secondary guard (spec §5.4) — NOT the authoritative color
  *  whitelist (that lives in the render layer, per `Task.color`'s own doc comment). Rejects
- *  obviously hostile strings so they never reach the store. */
-const COLOR_BLOCKED_CHARS = /[():;<>]/;
-const COLOR_BLOCKED_SUBSTRINGS = ['javascript', 'expression', 'url('];
+ *  obviously hostile strings (`url(` falls to the `(`) so they never reach the store. */
+const COLOR_BLOCKED = /[():;<>]|javascript|expression/i;
 
 export function assertPlainObject(raw: unknown, path: string): asserts raw is Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -82,14 +82,9 @@ export function assertOneOf<T extends string>(raw: unknown, options: readonly T[
 
 export function validateColor(raw: unknown, path: string, maxLen: number): string {
   const value = assertString(raw, path, maxLen);
-  if (COLOR_BLOCKED_CHARS.test(value)) {
-    throw new IoValidationError('color contains a disallowed character', path);
-  }
-  const lower = value.toLowerCase();
-  for (const bad of COLOR_BLOCKED_SUBSTRINGS) {
-    if (lower.includes(bad)) {
-      throw new IoValidationError(`color contains a disallowed substring "${bad}"`, path);
-    }
+  // What the renderers paint (incl. `rgb()`/`hsl()`, full match) must survive a round trip.
+  if (!validateTaskColor(value) && COLOR_BLOCKED.test(value)) {
+    throw new IoValidationError('disallowed color', path);
   }
   return value;
 }

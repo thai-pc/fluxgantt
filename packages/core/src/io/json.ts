@@ -63,9 +63,10 @@ function exportTask(task: Task, timezone: string): ExportedTask {
     name: task.name,
     start: dateInputToIso(task.start, timezone),
     end: dateInputToIso(task.end, timezone),
-    ...(task.duration !== undefined ? { duration: task.duration } : {}),
+    // JSON writes a non-finite number as `null`, which `importJson` rejects: leave it unset.
+    ...(Number.isFinite(task.duration) ? { duration: task.duration } : {}),
     progress: task.progress,
-    ...(task.priority !== undefined ? { priority: task.priority } : {}),
+    ...(Number.isFinite(task.priority) ? { priority: task.priority } : {}),
     ...(task.parent !== undefined ? { parent: task.parent } : {}),
     type: task.type,
     ...(task.constraint !== undefined ? { constraint: exportConstraint(task.constraint, timezone) } : {}),
@@ -123,7 +124,8 @@ function parseIfString(input: string | object, maxLen: number): unknown {
     throw new IoValidationError(`input exceeds maxInputLengthChars (${maxLen})`, '$');
   }
   try {
-    return JSON.parse(input) as unknown;
+    // `trim` drops the byte order mark some editors write, which `JSON.parse` rejects.
+    return JSON.parse(input.trim()) as unknown;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     throw new IoValidationError(`invalid JSON: ${message}`, '$');
