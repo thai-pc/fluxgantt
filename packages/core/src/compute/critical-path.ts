@@ -83,7 +83,15 @@ export const ASAP_ONLY_RESOLVER: ConstraintResolver = (_task, earlyStart) => ear
  *  from bigint-nanosecond → number-hours conversion). */
 export const CRITICAL_SLACK_EPSILON_HOURS = 1e-6;
 
-/** Computes the critical path (forward and backward pass) over a task graph. Throws `CyclicDependencyError` on a cycle. */
+/**
+ * Computes the critical path (forward and backward pass) over a task graph. Throws
+ * `CyclicDependencyError` on a cycle.
+ *
+ * A finished task (`progress >= 1`) is never critical: it can no longer delay the project. That only
+ * filters `isCritical` / `criticalTaskIds`; slack, the early/late dates and `projectEnd` are computed
+ * as for any other task. Summary tasks are judged by their own stored `progress`, not by the value
+ * `computeRollup` derives from their children.
+ */
 export function computeCriticalPath(
   tasks: readonly Task[],
   dependencies: readonly Dependency[],
@@ -177,7 +185,8 @@ export function computeCriticalPath(
     // from=ES, to=LS → positive slack. (Appendix B has the arguments swapped; that is a
     // pseudocode bug, not intentional — see spec-critical-path.md §5.4.)
     const slackHours = meter(earlyStart, lateStart);
-    const isCritical = slackHours <= CRITICAL_SLACK_EPSILON_HOURS;
+    // `!(>= 1)`: a missing progress (untyped caller) stays eligible.
+    const isCritical = !(task.progress >= 1) && slackHours <= CRITICAL_SLACK_EPSILON_HOURS;
 
     schedule.set(task.id, {
       taskId: task.id,
@@ -209,11 +218,9 @@ function latestFinishFromSucc(
   lag: number,
   calendar: WorkingCalendar,
 ): ZDT {
-  const succLs = ls.get(succId);
-  const succLf = lf.get(succId);
-  if (!succLs || !succLf) {
-    throw new Error(`computeCriticalPath: successor ${succId} not scheduled`);
-  }
+  // Never missing: the caller walks in reverse topological order over validated ids.
+  const succLs = ls.get(succId)!;
+  const succLf = lf.get(succId)!;
   switch (depType) {
     case 'FS':
       return subtractWorkingHours(succLs, lag, calendar); // pred.LF <= succ.LS - lag

@@ -172,7 +172,10 @@ export interface TaskSchedule {
   readonly lateFinish: Temporal.ZonedDateTime;
   /** Working hours; always ≥ 0 within epsilon (see CRITICAL_SLACK_EPSILON_HOURS). */
   readonly slackHours: number;
-  /** true when slackHours ~ 0 (within CRITICAL_SLACK_EPSILON_HOURS). */
+  /**
+   * True when the task is unfinished (`progress < 1`) and `slackHours` is ~ 0. A finished task is
+   * never critical even with zero slack, so do not derive this flag from `slackHours` alone.
+   */
   readonly isCritical: boolean;
 }
 

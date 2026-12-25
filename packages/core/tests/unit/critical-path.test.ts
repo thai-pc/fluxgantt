@@ -557,3 +557,45 @@ describe('computeCriticalPath — late finish never passes the project end', () 
     expect(schedule.isCritical).toBe(true);
   });
 });
+
+describe('computeCriticalPath — finished tasks (progress >= 1)', () => {
+  const chain = (first: Partial<Task>, second: Partial<Task> = {}) => {
+    const A = task('A', '2026-01-05T09:00', 8, first);
+    const B = task('B', '2026-01-05T09:00', 8, second);
+    return computeCriticalPath([A, B], [dep(A.id, B.id)], cal);
+  };
+
+  it('a finished zero-slack task is not critical; slack and projectEnd are unchanged', () => {
+    const open = chain({});
+    const done = chain({ progress: 1 });
+    const a = done.schedule.get(toTaskId('A'))!;
+
+    expect(a.isCritical).toBe(false);
+    expect(a.slackHours).toBe(0);
+    expect(done.criticalTaskIds).toEqual(['B']);
+    expect(wall(done.projectEnd)).toBe(wall(open.projectEnd));
+  });
+
+  it('a task just below 100% is still critical', () => {
+    expect(chain({ progress: 0.999 }).criticalTaskIds).toEqual(['A', 'B']);
+  });
+
+  it('a fully finished project has an empty critical path', () => {
+    expect(chain({ progress: 1 }, { progress: 1 }).criticalTaskIds).toEqual([]);
+  });
+
+  it('a finished milestone is not critical', () => {
+    const M = task('M', '2026-01-05T09:00', 0, { type: 'milestone', progress: 1 });
+    expect(computeCriticalPath([M], [], cal).criticalTaskIds).toEqual([]);
+  });
+
+  it('a summary task is judged by its own stored progress, not by its children', () => {
+    const openParent = task('P', '2026-01-05T09:00', 8, { type: 'summary' });
+    const doneChild = task('C', '2026-01-05T09:00', 8, { parent: openParent.id, progress: 1 });
+    expect(computeCriticalPath([openParent, doneChild], [], cal).criticalTaskIds).toEqual(['P']);
+
+    const doneParent = { ...openParent, progress: 1 };
+    const openChild = { ...doneChild, progress: 0 };
+    expect(computeCriticalPath([doneParent, openChild], [], cal).criticalTaskIds).toEqual(['C']);
+  });
+});
