@@ -102,7 +102,6 @@ function run(p: Project, rtl: boolean): void {
 
   try {
     let counter = 0;
-    let focusMayBeStale = false;
     const live = (i: number) => {
       const all = gantt.getTasks();
       return all[i % all.length];
@@ -149,14 +148,10 @@ function run(p: Project, rtl: boolean): void {
       if (selectionOnly) expect(renderedByOp, `full renders for ${log.join(' ')}`).toBe(0);
 
       const html = container.innerHTML;
-      // Exactly one roving tab stop while the keyboard's focus id is a visible row. Removing or collapsing
-      // can leave a stale focus id, which a full render also paints as zero tab stops (pre-existing), so
-      // from the first such operation on the bound relaxes to "at most one".
-      if (op.k === 'remove' || op.k === 'collapse') focusMayBeStale = true;
+      // Exactly one roving tab stop, also after the keyboard's focused row was removed or collapsed.
       const tabStops = container.querySelectorAll('svg.fg-timeline [role=row][tabindex="0"]').length;
       const hasRows = container.querySelectorAll('svg.fg-timeline [role=row]').length > 0;
-      if (hasRows && !focusMayBeStale) expect(tabStops, `tab stops after ${log.join(' ')}`).toBe(1);
-      else expect(tabStops, `tab stops after ${log.join(' ')}`).toBeLessThanOrEqual(1);
+      expect(tabStops, `tab stops after ${log.join(' ')}`).toBe(hasRows ? 1 : 0);
       const rowIds = new Set([...container.querySelectorAll('svg.fg-timeline [role=row]')].map((r) => r.getAttribute('data-task-id')));
       const painted = [...container.querySelectorAll('svg.fg-timeline [role=row][aria-selected="true"]')].map((r) => r.getAttribute('data-task-id')).sort();
       const expected = gantt.getSelection().filter((id) => rowIds.has(id)).sort();

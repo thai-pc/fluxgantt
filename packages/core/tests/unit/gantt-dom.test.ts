@@ -1281,7 +1281,7 @@ describe('renderer auto-switch (spec-canvas-auto-switch.md)', () => {
       expect(handle.hitTestBar(left + 40, y)).toEqual({ taskId: 'wide', zone: 'body' });
 
       const ptr = (type: string, x: number): PointerEvent =>
-        new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' });
+        new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', buttons: 1 });
       handle.canvas.dispatchEvent(ptr('pointerdown', left + 40));
       window.dispatchEvent(ptr('pointermove', left + 40 + 48));
       window.dispatchEvent(ptr('pointerup', left + 40 + 48));

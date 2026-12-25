@@ -261,7 +261,7 @@ describe('hit testing and anchors with rtl (AC6, spec 6.3)', () => {
 
 describe('Canvas drag with rtl (spec 7.6)', () => {
   function pe(type: string, x: number, y: number): PointerEvent {
-    return new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' });
+    return new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', buttons: 1 });
   }
   const dispatch = (target: EventTarget, type: string, x: number, y: number): void => void target.dispatchEvent(pe(type, x, y));
 

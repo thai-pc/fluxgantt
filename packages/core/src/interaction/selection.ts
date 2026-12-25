@@ -95,8 +95,8 @@ export function enableClickSelect(
   const listenerTarget = handle.pointerEventTarget;
 
   let down: DownState | null = null;
+  // A task, not a row index: rows move when tasks are added, removed or collapsed between clicks.
   let anchorTaskId: TaskId | undefined;
-  let anchorRowIndex: number | undefined;
   let disposed = false;
 
   listenerTarget.addEventListener('pointerdown', onPointerDown);
@@ -162,14 +162,18 @@ export function enableClickSelect(
   }
 
   function handleClick(s: DownState, event: PointerEvent): void {
-    // A pinned label/toggle clone is not focusable, so a click on it would drop focus to <body> (the real
-    // label it stands for sits inside a focusable row). Hand focus to that row before anything repaints.
     const t = s.downTarget; // the press target: the same node `resolveHit` uses below
-    if (!handle.interactionRoot.contains(t)) {
-      const row = t.closest('[data-row-index]');
+    // Puts focus on the clicked row when the press target is not inside one (keys then continue from it).
+    const focusRow = (row: string | number | null | undefined): void => {
       handle.interactionRoot
-        .querySelector<SVGElement>(`g[data-row-index="${row?.getAttribute('data-row-index')}"]`)
+        .querySelector<SVGElement>(`[data-row-index="${row}"]`)
         ?.focus({ preventScroll: true });
+    };
+    // SVG: a pinned label/toggle clone is not focusable, so a click on it would drop focus to <body> (the
+    // real label it stands for sits inside a focusable row). Done before anything repaints. (The Canvas
+    // bitmap has no row ancestor, so this finds nothing there.)
+    if (!handle.interactionRoot.contains(t)) {
+      focusRow(t.closest('[data-row-index]')?.getAttribute('data-row-index'));
     }
     // (spec-collapse-expand.md §7.2) — a click on the collapse/expand toggle glyph must NOT
     // also fire row selection; `enableCollapseToggle` owns that click exclusively.
@@ -181,25 +185,25 @@ export function enableClickSelect(
       // Empty space inside the chart (grid/header/row-margin) — clear the selection.
       options.onClear();
       anchorTaskId = undefined;
-      anchorRowIndex = undefined;
       return;
     }
     if (hit.hitToggle) return; // Canvas: the toggle glyph belongs to `enableCollapseToggle`
 
-    if (event.shiftKey && anchorTaskId !== undefined && anchorRowIndex !== undefined) {
-      const lo = Math.min(anchorRowIndex, hit.rowIndex);
-      const hi = Math.max(anchorRowIndex, hit.rowIndex);
-      const ids = collectRowRange(getTasks, options.density, lo, hi, options.getCollapsedIds());
-      options.onRangeSelect(ids);
+    const range =
+      event.shiftKey &&
+      anchorTaskId &&
+      rowRange(getTasks(), options.density, options.getCollapsedIds(), anchorTaskId, hit.taskId);
+    if (range) {
       // Anchor is NOT moved by a Shift-click (spreadsheet/file-explorer convention).
-      return;
+      options.onRangeSelect(range);
+    } else {
+      // Shift with no usable anchor (none yet, removed or hidden) is a plain select; Shift wins over Ctrl/Cmd.
+      if (!event.shiftKey && (event.ctrlKey || event.metaKey)) options.onToggle(hit.taskId);
+      else options.onSelect(hit.taskId);
+      anchorTaskId = hit.taskId;
     }
-
-    // Shift with no local anchor yet (Q2 fallback) is a plain select; Shift wins over Ctrl/Cmd.
-    if (!event.shiftKey && (event.ctrlKey || event.metaKey)) options.onToggle(hit.taskId);
-    else options.onSelect(hit.taskId);
-    anchorTaskId = hit.taskId;
-    anchorRowIndex = hit.rowIndex;
+    // Canvas: nothing under the pointer is focusable. After the commit, so the row is already the roving one.
+    if (handle.hitTestRow) focusRow(hit.rowIndex);
   }
 
   function dispose(): void {
@@ -212,24 +216,19 @@ export function enableClickSelect(
   }
 }
 
-/** Collects every task id whose *computed* row (via `layoutRows()`) falls within `[lo, hi]`
- *  inclusive, in row order — used by the Shift-range branch. Deliberately DOM-free: this used
- *  to query `handle.interactionRoot.querySelectorAll('[data-row-index]')` directly, which
- *  depended on every row in range having a real DOM node in the a11y layer — a windowed a11y
- *  layer (Canvas mode, spec-canvas-renderer-a11y-windowing.md) only builds DOM nodes for rows
- *  near the focused one, so that DOM-walk would silently drop rows outside the window from the
- *  range. Mirrors the precedent already set by `gantt.ts`'s `#commitKeyboardRangeSelect`, which
- *  computes the keyboard Shift+Arrow range the same way, from the same pure `layoutRows()`
- *  source of truth `enableKeyboardNav` already uses — identical behavior in SVG mode (whose DOM
- *  already reflects `layoutRows()` 1:1), and now also correct in windowed-Canvas mode. */
-function collectRowRange(
-  getTasks: () => readonly Task[],
+/** Ids of the visible rows between two tasks, inclusive, in row order (Shift+click and Shift+Arrow);
+ *  `undefined` when either has no row (removed or collapsed away). Computed from `layoutRows()`, not
+ *  the DOM: the windowed Canvas a11y layer only holds rows near the viewport. */
+export function rowRange(
+  tasks: readonly Task[],
   density: Density,
-  lo: number,
-  hi: number,
   collapsedIds: ReadonlySet<TaskId>,
-): TaskId[] {
-  return layoutRows(getTasks(), density, collapsedIds)
-    .filter((r) => r.rowIndex >= lo && r.rowIndex <= hi)
-    .map((r) => r.task.id);
+  a: TaskId,
+  b: TaskId,
+): TaskId[] | undefined {
+  const rows = layoutRows(tasks, density, collapsedIds);
+  const i = rows.findIndex((r) => r.task.id === a);
+  const j = rows.findIndex((r) => r.task.id === b);
+  if (i < 0 || j < 0) return undefined;
+  return rows.slice(Math.min(i, j), Math.max(i, j) + 1).map((r) => r.task.id);
 }

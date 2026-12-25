@@ -154,7 +154,7 @@ async function mountCanvasAsync(
     generation !== internal.gen() || internal.dead();
   const fallback = (reason: FallbackReason, err: unknown, memo?: RenderMemo): void => {
     if (superseded()) return; // superseded — abandon silently
-    console.warn(`@fluxgantt/core: Canvas renderer initialization failed (${reason}), using SVG.`, err);
+    console.warn(`@fluxgantt/core: Canvas renderer initialization failed (${reason}).`, err);
     mountSvg(internal, container, generation, taskCount, reason, memo);
   };
 
@@ -240,8 +240,20 @@ function finishMount(
   // `getFocusedTaskId` is captured directly from this closure (NOT read back off the mount
   // state) because `effect()` runs its callback synchronously, immediately, on this very call —
   // BEFORE the mount state is stored below.
+  // A paint error stops here: it runs inside the mutation that triggered it, which must still
+  // finish (events, history).
   const paint = (): void => {
-    renderNow(internal, handle, getFocusedTaskId, memo);
+    try {
+      renderNow(internal, handle, getFocusedTaskId, memo);
+    } catch (err) {
+      console.warn('@fluxgantt/core: paint', err);
+      // The chart outgrew the <canvas> limit: SVG has none. Swapped after the mutation returns.
+      // A Canvas handle moves to SVG if the chart outgrew the <canvas> limit; SVG has none.
+      (handle as CanvasRendererHandle).swap?.(err, (container) => {
+        internal.teardown();
+        mountSvg(internal, container, internal.gen(), internal.tasks.size, 'dimension-exceeded');
+      });
+    }
   };
   const disposeEffect = effect(paint);
 

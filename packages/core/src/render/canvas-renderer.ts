@@ -110,6 +110,7 @@ import {
   deriveTimeRange,
   layoutDependencyPath,
   layoutRows,
+  rovingIndex,
   isTreeLayout,
   layoutTaskBar,
   progressFillWidth,
@@ -154,6 +155,8 @@ import type {
 } from '../types.js';
 
 export interface CanvasRendererInput {
+  /** Same contract as `SvgRendererInput.rev`: equal tokens reuse the cached layout. */
+  readonly rev?: number;
   readonly tasks: readonly Task[];
   readonly dependencies: readonly Dependency[];
   /** Optional — output of `computeCriticalPath()` called by the caller. `undefined` =
@@ -283,6 +286,12 @@ export interface CanvasRendererHandle extends InteractiveRendererHandle {
   /** Removes the canvas element AND the hidden a11y layer from `container`. `update()`/
    *  `setOptions()` after `destroy()` are a no-op — same contract as `SvgRendererHandle.destroy`. */
   destroy(): void;
+  /**
+   * Hands the container to another renderer once the current call stack has unwound (`remount`
+   * destroys this handle and mounts into the same element), keeping keyboard focus in the chart.
+   * A no-op unless `error` is a `CanvasDimensionExceededError`, or if this handle is destroyed first.
+   */
+  swap(error: unknown, remount: (container: HTMLElement) => void): void;
   /** Same contract as `SvgRendererHandle.getTimeScale()` — `TimeScale` of the most recent
    *  **successful** render. */
   getTimeScale(): TimeScale;
@@ -745,6 +754,17 @@ function cssEscapeAttr(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
+/** What a repaint derives from the data and options alone (not from the scroll position). */
+interface CanvasLayout {
+  /** The calendar date it was made on: the today column and line follow the clock. */
+  readonly day: string;
+  readonly timeScale: TimeScale;
+  readonly rows: readonly RowLayout[];
+  // Filled after the guards that can still reject the frame.
+  gridColumns?: GridColumn[];
+  bars?: Map<TaskId, TaskBarLayout>;
+}
+
 /**
  * Creates and mounts a Canvas renderer into `container` — appends one
  * `<canvas class="fg-timeline-canvas">` child plus one hidden `<div class="fg-timeline-a11y-
@@ -830,6 +850,9 @@ export function createCanvasRenderer(
   // `container.scrollTop` exactly as the user/host left it. A `Symbol` sentinel (not `undefined`)
   // distinguishes "never rendered yet" from "rendered once with a resolved focus of `undefined`"
   // (only reachable when `rows` is empty) — both must still trigger the very first auto-scroll.
+  // The O(tasks) and O(days) derivations of the current data and options. Scroll, resize and focus
+  // repaints reuse it; `update()` (a new data revision) and `setOptions()` drop it.
+  let layout: CanvasLayout | undefined;
   const NEVER_RENDERED = Symbol('canvas-renderer:never-rendered');
   let lastFocusedTaskId: TaskId | undefined | typeof NEVER_RENDERED = NEVER_RENDERED;
 
@@ -837,7 +860,12 @@ export function createCanvasRenderer(
   // `position: sticky` so it stays pinned at `container`'s visible top edge as `container`
   // itself scrolls. This unconditionally sets `container`'s own height/overflow, a deliberate,
   // documented Canvas-mode-only mount() contract change (see this file's header comment and
-  // that spec's §4.1 for the full rationale) — SVG mode has no equivalent and is unaffected.
+  // that spec's §4.1 for the full rationale) — SVG mode has no equivalent and is unaffected. The host's
+  // own inline values are put back by `destroy()` (and by a failed construction).
+  const { height: hostHeight, overflowY: hostOverflowY } = container.style;
+  const restoreContainer = (): void => {
+    Object.assign(container.style, { height: hostHeight, overflowY: hostOverflowY });
+  };
   container.style.overflowY = 'auto';
 
   const canvas = document.createElement('canvas');
@@ -876,6 +904,7 @@ export function createCanvasRenderer(
     // error" state is itself a defensive-programming/DoS-adjacent failure mode.
     canvas.remove();
     labels.remove();
+    restoreContainer();
     throw new Error('canvas-renderer: 2D context unavailable');
   }
   // Re-bound with a non-nullable declared type (not a narrowing) — TypeScript does not
@@ -954,6 +983,19 @@ export function createCanvasRenderer(
   let isRendering = false;
   a11yLayer.addEventListener('focusin', handleFocusChange);
   a11yLayer.addEventListener('focusout', handleFocusChange);
+  // Focus a click put on a row keeps the frame and ring hidden until a key is pressed, as
+  // `:focus-visible` does for the SVG rows.
+  let pointerFocus = false;
+  const onCanvasPointerUp = (): void => {
+    pointerFocus = true;
+  };
+  const onKeyDown = (): void => {
+    if (!pointerFocus) return;
+    pointerFocus = false;
+    if (a11yLayer.contains(document.activeElement)) render();
+  };
+  canvas.addEventListener('pointerup', onCanvasPointerUp);
+  document.addEventListener('keydown', onKeyDown, true);
 
   // --- Scroll + resize wiring (fix #37, spec §4.5/§4.6) -----------------------------------
   // A single shared rAF-coalescing scheduler: any number of scroll/resize events arriving
@@ -1007,6 +1049,7 @@ export function createCanvasRenderer(
     labels.remove();
     spacerEl.remove();
     a11yLayer.remove();
+    restoreContainer();
     throw err;
   }
 
@@ -1018,10 +1061,16 @@ export function createCanvasRenderer(
     update(nextInput: CanvasRendererInput, nextOptions?: Partial<CanvasRendererOptions>): void {
       if (destroyed) return;
       const previousState = state;
+      // Same data token and every passed option equal (any doubt means a new layout).
+      let same = nextInput.rev !== undefined && nextInput.rev === state.input.rev;
+      for (const k in nextOptions)
+        same &&= nextOptions[k as keyof CanvasRendererOptions] === state.options[k as keyof CanvasRendererOptions];
+      if (!same) layout = undefined;
       state = { ...state, input: nextInput, options: { ...state.options, ...nextOptions } };
       try {
         render();
       } catch (err) {
+        layout = undefined; // it may describe the rejected input
         // Roll back the WHOLE state object at once (input, options, AND timeScale) —
         // atomic-by-construction, so every piece of state this handle exposes reflects the
         // last SUCCESSFUL render, never a half-applied new one, no matter which guard inside
@@ -1033,10 +1082,12 @@ export function createCanvasRenderer(
     setOptions(nextOptions: Partial<CanvasRendererOptions>): void {
       if (destroyed) return;
       const previousState = state;
+      layout = undefined;
       state = { ...state, options: { ...state.options, ...nextOptions } };
       try {
         render();
       } catch (err) {
+        layout = undefined; // it may describe the rejected options
         state = previousState;
         throw err;
       }
@@ -1047,6 +1098,7 @@ export function createCanvasRenderer(
       releaseDateLabels();
       a11yLayer.removeEventListener('focusin', handleFocusChange);
       a11yLayer.removeEventListener('focusout', handleFocusChange);
+      document.removeEventListener('keydown', onKeyDown, true);
       container.removeEventListener('scroll', scheduleFrame);
       resizeObserver?.disconnect();
       if (pendingRenderRaf !== undefined) {
@@ -1059,6 +1111,16 @@ export function createCanvasRenderer(
       labels.remove();
       spacerEl.remove();
       a11yLayer.remove();
+      restoreContainer();
+    },
+    swap(error, remount): void {
+      if (!(error instanceof CanvasDimensionExceededError)) return;
+      queueMicrotask(() => {
+        if (destroyed) return;
+        const hadFocus = container.contains(document.activeElement);
+        remount(container);
+        if (hadFocus) container.querySelector<SVGElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+      });
     },
     getTimeScale(): TimeScale {
       // No `destroyed` guard needed — returns the last render's TimeScale (harmless, pure
@@ -1251,6 +1313,43 @@ export function createCanvasRenderer(
     }
   }
 
+  function layoutFrame(calendar: WorkingCalendar, viewMode: ViewMode, density: Density, day: string): CanvasLayout {
+    const optionRange = state.options.timeRange;
+    const range = optionRange
+      ? {
+          start: normalizeDate(optionRange.start, calendar.timezone),
+          end: normalizeDate(optionRange.end, calendar.timezone),
+        }
+      : deriveTimeRange(state.input.tasks, viewMode, calendar);
+    return {
+      day,
+      timeScale: createTimeScale(range, viewMode, calendar),
+      // (spec-collapse-expand.md §6.3) — MUST thread `collapsedIds` here, same as `dragView()`:
+      // hit-testing and the paint pass must not disagree about the rows.
+      rows: layoutRows(state.input.tasks, density, state.input.collapsedIds),
+    };
+  }
+
+  /** Every bar (dependency arrows reach outside the painted window), computed once per layout. */
+  function layoutBars(timeScale: TimeScale, rows: readonly RowLayout[], rowHeight: number): Map<TaskId, TaskBarLayout> {
+    const bars = new Map<TaskId, TaskBarLayout>();
+    let clampedCount = 0;
+    for (const row of rows) {
+      bars.set(row.task.id, layoutTaskBar(row.task, timeScale, row, rowHeight, state.input.rollup));
+      if (row.task.type !== 'milestone' && timeScale.dateToX(row.task.end) < timeScale.dateToX(row.task.start)) {
+        clampedCount++;
+      }
+    }
+    if (clampedCount > 0) {
+      // Single summary warning per data change — parity/debuggability with svg-renderer.ts's
+      // identical guard, cheap to keep consistent.
+      console.warn(
+        `@fluxgantt/core canvas-renderer: ${clampedCount} task(s) have end before start — bar width clamped to 0.`,
+      );
+    }
+    return bars;
+  }
+
   function renderPixels(): void {
     const calendar = state.input.calendar ?? DEFAULT_CALENDAR;
     const viewMode = state.options.viewMode ?? DEFAULT_VIEW_MODE;
@@ -1262,15 +1361,13 @@ export function createCanvasRenderer(
       MAX_ARIA_NAME_LENGTH,
     );
 
-    const optionRange = state.options.timeRange;
-    const range = optionRange
-      ? {
-          start: normalizeDate(optionRange.start, calendar.timezone),
-          end: normalizeDate(optionRange.end, calendar.timezone),
-        }
-      : deriveTimeRange(state.input.tasks, viewMode, calendar);
+    // "Today" is read from the real clock only here, at the DOM boundary — never inside a
+    // pure `renderer-base.ts` function.
+    const now = getTemporal().Now.zonedDateTimeISO(calendar.timezone);
+    const day = now.toPlainDate().toString();
+    if (layout?.day !== day) layout = layoutFrame(calendar, viewMode, density, day);
+    const { timeScale, rows } = layout;
 
-    const timeScale = createTimeScale(range, viewMode, calendar);
     // NOTE: `state.timeScale = timeScale` is deliberately NOT assigned here — deferred until
     // after EVERY guard that can still throw has passed (the dimension guard below, AND
     // `computeGridColumns`'s own `MAX_GRID_COLUMNS` guard further down), so `getTimeScale()`
@@ -1278,10 +1375,6 @@ export function createCanvasRenderer(
     // (spec-canvas-row-limit-fix.md §5.2, hardened per its own follow-up review).
 
     const rowHeight = ROW_HEIGHT[density];
-    // (spec-collapse-expand.md §6.3) — MUST thread `collapsedIds` here, same as
-    // `hitTestRow()`'s own independent call above: not optional, see that call site's comment.
-    const rows = layoutRows(state.input.tasks, density, state.input.collapsedIds);
-
     // Host/mixin-supplied widths are untrusted numeric input (security.md: validate, don't
     // propagate) — a `NaN`, Infinity or negative value would poison every x coordinate and the
     // dimension guard below, so it degrades to the default instead. Kept byte-for-byte
@@ -1315,8 +1408,14 @@ export function createCanvasRenderer(
     // if a keyboard ArrowDown just moved focus past the bottom of the current window, this
     // adjusts `container.scrollTop` FIRST, so the window this frame paints/materializes is the
     // one that actually contains the newly-focused row, not the stale pre-navigation one.
-    const focusedTaskId = state.input.focusedTaskId ?? rows[0]?.task.id;
-    const focusedIndex = rows.findIndex((r) => r.task.id === focusedTaskId);
+    // Always a visible row, also after the focused one was collapsed away or removed (`rovingIndex`).
+    // The focused row's index, for when its task is gone.
+    const domRow = a11yLayer.contains(document.activeElement)
+      ? Number(document.activeElement!.closest('[data-row-index]')?.getAttribute('data-row-index'))
+      : 0;
+    const roving = rovingIndex(rows, state.input.tasks, state.input.focusedTaskId, domRow || 0);
+    const focusedTaskId = rows[roving]?.task.id;
+    const focusedIndex = rows[roving] ? roving : -1;
     // Only auto-scroll to reveal the focused row when focus actually CHANGED since the last
     // render (see `lastFocusedTaskId`'s own comment above) — otherwise a plain scroll/resize-
     // triggered repaint would fight the very scroll it exists to reflect.
@@ -1377,38 +1476,17 @@ export function createCanvasRenderer(
       }
     }
 
-    // "Today" is read from the real clock only here, at the DOM boundary — never inside a
-    // pure `renderer-base.ts` function.
-    const now = getTemporal().Now.zonedDateTimeISO(calendar.timezone);
     // `computeGridColumns` has its own independent `MAX_GRID_COLUMNS` guard (anti-DoS,
     // `renderer-base.ts`) that can throw here — unrelated to, and checked after, the
     // dimension guard above, but still strictly before any state mutation/canvas paint.
-    const gridColumns = computeGridColumns(timeScale, viewMode, calendar, locale, now);
+    const gridColumns = (layout.gridColumns ??= computeGridColumns(timeScale, viewMode, calendar, locale, now));
 
     // First mutation of exposed state, now that EVERY guard that could still throw has
     // passed — this frame WILL complete successfully from here on.
     state.timeScale = timeScale;
     currentLabelColumnWidth = offsetX;
 
-    const barByTaskId = new Map<TaskId, TaskBarLayout>();
-    let clampedCount = 0;
-    for (const row of rows) {
-      const bar = layoutTaskBar(row.task, timeScale, row, rowHeight, state.input.rollup);
-      barByTaskId.set(row.task.id, bar);
-      if (
-        row.task.type !== 'milestone' &&
-        timeScale.dateToX(row.task.end) < timeScale.dateToX(row.task.start)
-      ) {
-        clampedCount++;
-      }
-    }
-    if (clampedCount > 0) {
-      // Single summary warning per render — parity/debuggability with svg-renderer.ts's
-      // identical guard, cheap to keep consistent.
-      console.warn(
-        `@fluxgantt/core canvas-renderer: ${clampedCount} task(s) have end before start — bar width clamped to 0.`,
-      );
-    }
+    const barByTaskId = (layout.bars ??= layoutBars(timeScale, rows, rowHeight));
 
     const criticalIds = new Set(state.input.criticalPath?.criticalTaskIds ?? []);
     const selectedIds = new Set(state.input.selectedTaskIds ?? []);
@@ -1650,7 +1728,8 @@ export function createCanvasRenderer(
     // the window boundary (e.g. one endpoint currently scrolled out of view); the canvas's own
     // bounded physical rect already clips anything painted outside it for free (no explicit
     // `ctx.clip()` call needed), so this stays cheap regardless of how many dependencies exist.
-    const focusRowY = hadFocusInside ? rows[focusedIndex]?.y : undefined;
+    const showFocus = hadFocusInside && !pointerFocus;
+    const focusRowY = showFocus ? rows[focusedIndex]?.y : undefined;
     ctx.save();
     try {
       // Clip to the row band BEFORE translating (clip is in the untransformed space): the
@@ -1677,7 +1756,7 @@ export function createCanvasRenderer(
       // Always the LAST paint step (spec §8.2) — drawn on top of everything else, so the ring
       // is never obscured by a bar, dependency arrow, or critical-path dash.
       const focusBar = focusedTaskId !== undefined ? barByTaskId.get(focusedTaskId) : undefined;
-      paintFocusRing(ctx, focusBar, hadFocusInside && !cellFocusCol, offsetX, 0, tokens);
+      paintFocusRing(ctx, focusBar, showFocus && !cellFocusCol, offsetX, 0, tokens);
       // Row focus frame (spec-focus-visible-offscreen.md): the whole row band, so focus stays visible
       // when the bar is scrolled away. The label-canvas copy below covers the pinned column.
       paintFocusRow(ctx, focusRowY, 0, totalWidth, rowHeight, tokens);
@@ -1709,7 +1788,8 @@ export function createCanvasRenderer(
         }
         // Before the divider, which stays last; the closing edge falls outside the bitmap (open at the divider side).
         paintFocusRow(labelCtx, focusRowY, 0, offsetX + tokens.taskFocusWidth, rowHeight, tokens);
-        if (cellFocusCol && focusRowY !== undefined) grid?.paintCell(labelCtx, focusRowY, rowHeight, cellFocusCol - 1, tokens);
+        const cellY = cellFocusCol ? rows[focusedIndex]?.y : undefined;
+        if (cellY !== undefined) grid?.paintCell(labelCtx, cellY, rowHeight, cellFocusCol - 1, tokens);
       } finally {
         labelCtx.restore();
       }

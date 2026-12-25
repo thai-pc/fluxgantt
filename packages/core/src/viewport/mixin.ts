@@ -179,8 +179,17 @@ export function withViewport<T extends GanttInstance>(instance: T): T & Viewport
       const viewH = container.clientHeight - HEADER_HEIGHT;
       // Both renderers pin the label column, so the horizontal window is the container minus the column
       // and a bar sits at `d` (dateToX) in that window.
-      let x0 = scale.dateToX(task.start);
-      let x1 = Math.max(x0, scale.dateToX(task.end));
+      // A rolled-up summary is painted across its children's span, not its authored dates.
+      let span: { readonly start: DateInput; readonly end: DateInput } = task;
+      try {
+        if (task.type !== 'milestone') {
+          span = internal.config.rollup?.(internal.tasks.all(), internal.calendar).get(id) ?? task;
+        }
+      } catch {
+        // A throwing provider paints authored dates (see `render/mixin.ts`).
+      }
+      let x0 = scale.dateToX(span.start);
+      let x1 = Math.max(x0, scale.dateToX(span.end));
       if (task.type === 'milestone') {
         // A milestone is a point in time but is painted as a rotated square (side = rowHeight *
         // 0.6, see layoutTaskBar), so its visible half-extent is the half-diagonal. Using the

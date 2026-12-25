@@ -23,7 +23,7 @@
 // the interaction layer, explicitly permitted per architecture.md. Still imports nothing
 // outside `@fluxgantt/core`'s own tree (no react/vue/svelte).
 import type { InteractiveRendererHandle } from '../render/index.js';
-import { layoutRows, ROW_HEIGHT, type RowLayout } from '../render/renderer-base.js';
+import { layoutRows, rovingIndex, ROW_HEIGHT, type RowLayout } from '../render/renderer-base.js';
 import { toTaskId, type Density, type Task, type TaskId } from '../types.js';
 
 /**
@@ -191,35 +191,10 @@ export function enableKeyboardNav(
   function syncFocusToRows(): void {
     if (disposed) return;
     const rows = layoutRows(options.getTasks(), options.density, options.getCollapsedIds());
-    if (focusedTaskId !== undefined && rows.some((r) => r.task.id === focusedTaskId)) return;
-    clampFocusToNearestVisibleAncestor(rows);
-  }
-
-  /**
-   * `syncFocusToRows()`'s own clamp (spec-collapse-expand.md §4/§7.3) — deliberately DIFFERENT
-   * from `clampFocus()` below. `clampFocus()` handles the Delete/stale-arrow case, where the
-   * previously focused TASK no longer exists at all, so "the row now at the same position, or
-   * the new last row" (spec §4.6) is the only sensible fallback. Here the task still exists —
-   * it was merely HIDDEN by a newly-collapsed ancestor — so the nearest valid row is knowable
-   * and meaningful: that collapsed ancestor itself (or, if it too is hidden by a further
-   * ancestor, whichever ancestor up the chain is the first one still visible). Falls back to
-   * `clampFocus()`'s last-row behavior only if no ancestor resolves to a visible row (e.g. the
-   * task itself was removed from the store between the last render and this call, or its
-   * previous parent chain is otherwise unresolvable) — the same safe, always-valid fallback.
-   */
-  function clampFocusToNearestVisibleAncestor(rows: readonly RowLayout[]): void {
-    if (focusedTaskId !== undefined) {
-      const taskMap = new Map(options.getTasks().map((t) => [t.id, t] as const));
-      let cursor = taskMap.get(focusedTaskId)?.parent;
-      while (cursor !== undefined) {
-        if (rows.some((r) => r.task.id === cursor)) {
-          setFocus(cursor);
-          return;
-        }
-        cursor = taskMap.get(cursor)?.parent;
-      }
-    }
-    clampFocus(rows);
+    // The renderers' own rule (`rovingIndex`): a row hidden by a collapse hands over to its nearest
+    // visible ancestor. A visible focus is left alone (with its Shift-range anchor).
+    const id = rows[rovingIndex(rows, options.getTasks(), focusedTaskId, 0)]?.task.id;
+    if (id !== focusedTaskId) setFocus(id);
   }
 
   // The roving row follows DOM focus: a pointer press on any part of a row (right-click
