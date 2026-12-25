@@ -26,7 +26,7 @@
 // SEPARATE `onMounted`/`onBeforeUnmount` pair for the 8 event→emit bridges, because `emit` only
 // exists inside a component's `setup()` context — a freestanding composable has no `emit` to
 // call. See `FluxGantt.ts` and §6 for how the two hook pairs interleave safely.
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+import { markRaw, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { createGantt } from '@fluxgantt/core';
 import { withRender, type RenderCapability } from '@fluxgantt/core/render';
 import { withInteraction } from '@fluxgantt/core/interaction';
@@ -66,7 +66,10 @@ export function useFluxGantt(config: UseFluxGanttConfig): UseFluxGanttResult {
 export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = BaseInstance>(
   config: C,
   plugin?: GanttPlugin<C, I>,
-): { readonly containerRef: Ref<HTMLDivElement | null>; readonly instance: I } {
+): {
+  readonly containerRef: Ref<HTMLDivElement | null>;
+  readonly instance: I & { readonly instance: I };
+} {
   const containerRef = ref<HTMLDivElement | null>(null);
 
   let instance: I;
@@ -113,6 +116,11 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
       err instanceof Error ? { cause: err } : undefined,
     );
   }
+
+  // `instance.instance === instance`, so the composable result satisfies `FluxGanttRef` like the
+  // component's template ref does. `markRaw`: a host's deep `ref()`/`reactive()` must not proxy it
+  // (core uses `#private` fields, which a Proxy cannot reach).
+  Object.defineProperty(markRaw(instance), 'instance', { value: instance });
 
   // `theme` is runtime-reactive (a dark-mode toggle is the main use case). Not immediate:
   // `onMounted` applies the initial value. `setTheme` no-ops when unchanged.
@@ -162,20 +170,31 @@ export function useGantt<C extends UseFluxGanttConfig, I extends BaseInstance = 
   }
 
   // Mount/unmount lifecycle only — NOT the 8 event bridges (those live in `<FluxGantt>`
-  // itself, see the module doc-comment above and §6).
-  onMounted(() => {
+  // itself, see the module doc-comment above and §6). The chart follows the container element: it
+  // may appear later (`v-if`) or be replaced. `live` keeps the watcher inside mounted..unmounting.
+  let live = false;
+  let mounted: HTMLDivElement | null = null;
+  const sync = (): void => {
     const node = containerRef.value;
-    if (!node) return; // container div is always rendered unconditionally by the render
-    // function in the same setup() — should not happen in practice.
+    if (!live || node === mounted) return;
+    if (mounted) instance.unmount();
+    mounted = node;
+    if (node) instance.mount(node);
+  };
+  watch(containerRef, sync, { flush: 'post' });
+
+  onMounted(() => {
     syncTheme(instance, config.theme ?? 'light');
-    instance.mount(node);
+    live = true;
+    sync();
   });
 
   onBeforeUnmount(() => {
+    live = false;
     // NOT destroy() — see module doc-comment above. Core's unmount() also restores the
     // container and disarms the `theme="auto"` `matchMedia` listener.
     instance.unmount();
   });
 
-  return { containerRef, instance };
+  return { containerRef, instance: instance as I & { readonly instance: I } };
 }
