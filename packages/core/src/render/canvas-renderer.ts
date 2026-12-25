@@ -286,6 +286,12 @@ export interface CanvasRendererHandle extends InteractiveRendererHandle {
   /** Removes the canvas element AND the hidden a11y layer from `container`. `update()`/
    *  `setOptions()` after `destroy()` are a no-op — same contract as `SvgRendererHandle.destroy`. */
   destroy(): void;
+  /**
+   * Hands the container to another renderer once the current call stack has unwound (`remount`
+   * destroys this handle and mounts into the same element), keeping keyboard focus in the chart.
+   * A no-op unless `error` is a `CanvasDimensionExceededError`, or if this handle is destroyed first.
+   */
+  swap(error: unknown, remount: (container: HTMLElement) => void): void;
   /** Same contract as `SvgRendererHandle.getTimeScale()` — `TimeScale` of the most recent
    *  **successful** render. */
   getTimeScale(): TimeScale;
@@ -849,7 +855,6 @@ export function createCanvasRenderer(
   let layout: CanvasLayout | undefined;
   const NEVER_RENDERED = Symbol('canvas-renderer:never-rendered');
   let lastFocusedTaskId: TaskId | undefined | typeof NEVER_RENDERED = NEVER_RENDERED;
-  let seenRows: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
 
   // `container` is now the REAL scroll viewport (fix #37, spec §4.1) — canvas becomes
   // `position: sticky` so it stays pinned at `container`'s visible top edge as `container`
@@ -1093,6 +1098,15 @@ export function createCanvasRenderer(
       spacerEl.remove();
       a11yLayer.remove();
       restoreContainer();
+    },
+    swap(error, remount): void {
+      if (!(error instanceof CanvasDimensionExceededError)) return;
+      queueMicrotask(() => {
+        if (destroyed) return;
+        const hadFocus = container.contains(document.activeElement);
+        remount(container);
+        if (hadFocus) container.querySelector<SVGElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+      });
     },
     getTimeScale(): TimeScale {
       // No `destroyed` guard needed — returns the last render's TimeScale (harmless, pure
@@ -1381,8 +1395,11 @@ export function createCanvasRenderer(
     // adjusts `container.scrollTop` FIRST, so the window this frame paints/materializes is the
     // one that actually contains the newly-focused row, not the stale pre-navigation one.
     // Always a visible row, also after the focused one was collapsed away or removed (`rovingIndex`).
-    const roving = rovingIndex(rows, state.input.tasks, state.input.focusedTaskId, seenRows);
-    if (!state.input.focusedTaskId || rows[roving]?.task.id === state.input.focusedTaskId) seenRows = rows;
+    // The focused row's index, for when its task is gone.
+    const domRow = a11yLayer.contains(document.activeElement)
+      ? Number(document.activeElement!.closest('[data-row-index]')?.getAttribute('data-row-index'))
+      : 0;
+    const roving = rovingIndex(rows, state.input.tasks, state.input.focusedTaskId, domRow || 0);
     const focusedTaskId = rows[roving]?.task.id;
     const focusedIndex = rows[roving] ? roving : -1;
     // Only auto-scroll to reveal the focused row when focus actually CHANGED since the last

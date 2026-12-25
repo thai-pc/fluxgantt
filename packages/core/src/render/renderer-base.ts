@@ -464,22 +464,20 @@ export function isTreeLayout(rows: readonly RowLayout[]): boolean {
 
 /**
  * The row that holds the roving tab stop (there must always be one): `id`'s row; if it is hidden,
- * its nearest visible ancestor's; if it was removed, the row now where it was in `before` (the
- * previously painted rows).
+ * its nearest visible ancestor's; if it was removed, the row at `at` (where DOM focus is), else the first.
  */
 export function rovingIndex(
   rows: readonly RowLayout[],
   tasks: readonly Task[],
   id: TaskId | undefined,
-  before: readonly RowLayout[],
+  at: number,
 ): number {
-  const last = before.findIndex((r) => r.task.id === id);
   // Bounded by the task count, so a malformed parent cycle cannot loop.
   for (let n = tasks.length; id && n--; id = tasks.find((t) => t.id === id)?.parent) {
     const i = rows.findIndex((r) => r.task.id === id);
     if (i >= 0) return i;
   }
-  return Math.max(0, Math.min(last, rows.length - 1));
+  return Math.min(at, rows.length - 1); // -1 (no rows) indexes nothing
 }
 
 /**

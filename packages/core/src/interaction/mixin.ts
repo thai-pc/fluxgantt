@@ -18,14 +18,14 @@ import {
 } from '../gantt-internal.js';
 import { DependencyLinkError } from '../store/index.js';
 import { normalizeDate, differenceInWorkingHours, addWorkingHours } from '../compute/working-calendar.js';
-import { layoutRows, MAX_ARIA_TASK_NAME_LENGTH } from '../render/renderer-base.js';
+import { MAX_ARIA_TASK_NAME_LENGTH } from '../render/renderer-base.js';
 import type { SvgRendererHandle } from '../render/svg-renderer.js';
 import type { CanvasRendererHandle } from '../render/canvas-renderer.js';
 import { enableDragMove } from './drag-move.js';
 import { getPointerDragController } from './pointer-drag.js';
 import { enableDragResize } from './drag-resize.js';
 import { enableDragCreateDep } from './drag-create-dep.js';
-import { enableClickSelect } from './selection.js';
+import { enableClickSelect, rowRange } from './selection.js';
 import { enableKeyboardNav } from './keyboard-nav.js';
 import { enableCollapseToggle } from './collapse-toggle.js';
 import { enableWheelZoom } from './wheel-zoom.js';
@@ -159,7 +159,11 @@ function wireInto(
   const keyboardNav = enableKeyboardNav(handle, {
     onSelect: (id) => commitSelect(internal, [id]),
     onToggle: (id) => commitToggleSelect(internal, id),
-    onRangeSelect: (anchorId, focusId) => commitKeyboardRangeSelect(internal, anchorId, focusId),
+    // Shift+Arrow: the same rows as Shift+click.
+    onRangeSelect: (anchorId, focusId) => {
+      const ids = rowRange(internal.tasks.all(), config.density ?? 'default', new Set(internal.fold.all()), anchorId, focusId);
+      if (ids) commitSelect(internal, ids); // race: an id no longer resolves
+    },
     onDeleteSelected: () => commitDeleteSelected(instance, internal),
     onUndo: () => instance.undo(),
     onRedo: () => instance.redo(),
@@ -421,29 +425,6 @@ function commitToggleSelect(internal: GanttInternal, taskId: TaskId): void {
   if (isSelected) for (const g of group) current.delete(g);
   else for (const g of group) current.add(g);
   internal.applySel([...current]);
-}
-
-/**
- * Shift+Arrow's range-select commit point (spec-keyboard-nav.md §4.4/§6.2). `commitSelect`
- * (Shift+click via `selection.ts`) takes a raw ID ARRAY already computed by the caller
- * (`selection.ts`'s own `collectRowRange` walks the rendered DOM) — it does not compute a range
- * itself. Rather than change that signature (which would also change Shift+click's contract),
- * this small adapter computes the inclusive row range via `layoutRows()` (the same source of
- * truth `enableKeyboardNav` itself used to resolve `anchorId`/`focusId`) and delegates, giving
- * Shift+Arrow the exact same semantics as Shift+click.
- */
-function commitKeyboardRangeSelect(internal: GanttInternal, anchorId: TaskId, focusId: TaskId): void {
-  const rows = layoutRows(
-    internal.tasks.all(),
-    internal.config.density ?? 'default',
-    new Set(internal.fold.all()),
-  );
-  const anchorIndex = rows.findIndex((r) => r.task.id === anchorId);
-  const focusIndex = rows.findIndex((r) => r.task.id === focusId);
-  if (anchorIndex < 0 || focusIndex < 0) return; // race: id no longer resolves
-  const lo = Math.min(anchorIndex, focusIndex);
-  const hi = Math.max(anchorIndex, focusIndex);
-  commitSelect(internal, rows.slice(lo, hi + 1).map((r) => r.task.id));
 }
 
 /**

@@ -355,7 +355,6 @@ export function createSvgRenderer(
   // Same contract as `currentTimeScale`: the label-column width the last render actually
   // painted with, so `getLabelColumnWidth()` never has to re-derive the resolution below.
   let currentLabelColumnWidth = LABEL_COLUMN_WIDTH;
-  let seen: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
   // Set as the last step of a full render() and cleared as its first, so a render that threw never
   // leaves a closure over a half-built DOM.
   // Moves the row focus frame (to `id`'s row, default the rendered focus); set by every full render.
@@ -476,6 +475,8 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     // Captured BEFORE the repaint destroys the row elements: the gate that stops a programmatic
     // mutation (e.g. `gantt.addTask()` while the Gantt is not focused) from stealing focus.
     const hadFocusInside = svg.contains(document.activeElement);
+    // The focused row's index, for when its task is gone (0 when focus is elsewhere).
+    const focusedRow = +(document.activeElement?.getAttribute('data-row-index') as string) | 0;
 
     const calendar = currentInput.calendar ?? DEFAULT_CALENDAR;
     const viewMode = currentOptions.viewMode ?? 'week';
@@ -566,12 +567,7 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     const showLinkHandles = currentOptions.showLinkHandles ?? true;
     // The first row when unset (spec §4.5 point 3): the grid is always exactly one native Tab stop,
     // also after the focused row was collapsed away or removed (`rovingIndex`).
-    const roving = (id: TaskId | undefined) => {
-      const found = rows[rovingIndex(rows, currentInput.tasks, id, seen)]?.task.id;
-      if (!id || found === id) seen = rows;
-      return found;
-    };
-    let focusedTaskId = roving(currentInput.focusedTaskId);
+    let focusedTaskId = rows[rovingIndex(rows, currentInput.tasks, currentInput.focusedTaskId, focusedRow)]?.task.id;
 
     const defs = el('defs', {});
     defs.append(
@@ -975,7 +971,7 @@ let patch: ((ids: readonly TaskId[], focus: TaskId | undefined) => void) | undef
     patch = (ids, focus) => {
       const had = svg.contains(document.activeElement);
       selectedIds = new Set(ids);
-      focusedTaskId = roving(focus);
+      focusedTaskId = rows[rovingIndex(rows, currentInput.tasks, focus, 0)]?.task.id;
       // Rebuild exactly the rows whose painted selection/focus state differs from the new one. An id
       // with no row (hidden under a collapsed ancestor, stale) never matches, as in a full render.
       const rebuilt: SVGElement[] = [];

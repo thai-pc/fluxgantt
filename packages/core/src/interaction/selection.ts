@@ -170,8 +170,9 @@ export function enableClickSelect(
         ?.focus({ preventScroll: true });
     };
     // SVG: a pinned label/toggle clone is not focusable, so a click on it would drop focus to <body> (the
-    // real label it stands for sits inside a focusable row). Done before anything repaints.
-    if (!handle.hitTestRow && !handle.interactionRoot.contains(t)) {
+    // real label it stands for sits inside a focusable row). Done before anything repaints. (The Canvas
+    // bitmap has no row ancestor, so this finds nothing there.)
+    if (!handle.interactionRoot.contains(t)) {
       focusRow(t.closest('[data-row-index]')?.getAttribute('data-row-index'));
     }
     // (spec-collapse-expand.md §7.2) — a click on the collapse/expand toggle glyph must NOT
@@ -188,33 +189,21 @@ export function enableClickSelect(
     }
     if (hit.hitToggle) return; // Canvas: the toggle glyph belongs to `enableCollapseToggle`
 
-    // Canvas: nothing under the pointer is focusable. After the commit, so the row is already the roving one.
-    const commit = (run: () => void): void => {
-      run();
-      if (handle.hitTestRow) focusRow(hit.rowIndex);
-    };
-
-    if (event.shiftKey && anchorTaskId !== undefined) {
-      const rows = layoutRows(getTasks(), options.density, options.getCollapsedIds());
-      const from = rows.findIndex((r) => r.task.id === anchorTaskId);
-      // A removed or hidden anchor falls through to a plain select.
-      if (from >= 0) {
-        // Anchor is NOT moved by a Shift-click (spreadsheet/file-explorer convention).
-        commit(() =>
-          options.onRangeSelect(
-            rows.slice(Math.min(from, hit.rowIndex), Math.max(from, hit.rowIndex) + 1).map((r) => r.task.id),
-          ),
-        );
-        return;
-      }
-    }
-
-    // Shift with no local anchor yet (Q2 fallback) is a plain select; Shift wins over Ctrl/Cmd.
-    commit(() => {
+    const range =
+      event.shiftKey &&
+      anchorTaskId &&
+      rowRange(getTasks(), options.density, options.getCollapsedIds(), anchorTaskId, hit.taskId);
+    if (range) {
+      // Anchor is NOT moved by a Shift-click (spreadsheet/file-explorer convention).
+      options.onRangeSelect(range);
+    } else {
+      // Shift with no usable anchor (none yet, removed or hidden) is a plain select; Shift wins over Ctrl/Cmd.
       if (!event.shiftKey && (event.ctrlKey || event.metaKey)) options.onToggle(hit.taskId);
       else options.onSelect(hit.taskId);
-    });
-    anchorTaskId = hit.taskId;
+      anchorTaskId = hit.taskId;
+    }
+    // Canvas: nothing under the pointer is focusable. After the commit, so the row is already the roving one.
+    if (handle.hitTestRow) focusRow(hit.rowIndex);
   }
 
   function dispose(): void {
@@ -225,4 +214,21 @@ export function enableClickSelect(
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerCancel);
   }
+}
+
+/** Ids of the visible rows between two tasks, inclusive, in row order (Shift+click and Shift+Arrow);
+ *  `undefined` when either has no row (removed or collapsed away). Computed from `layoutRows()`, not
+ *  the DOM: the windowed Canvas a11y layer only holds rows near the viewport. */
+export function rowRange(
+  tasks: readonly Task[],
+  density: Density,
+  collapsedIds: ReadonlySet<TaskId>,
+  a: TaskId,
+  b: TaskId,
+): TaskId[] | undefined {
+  const rows = layoutRows(tasks, density, collapsedIds);
+  const i = rows.findIndex((r) => r.task.id === a);
+  const j = rows.findIndex((r) => r.task.id === b);
+  if (i < 0 || j < 0) return undefined;
+  return rows.slice(Math.min(i, j), Math.max(i, j) + 1).map((r) => r.task.id);
 }

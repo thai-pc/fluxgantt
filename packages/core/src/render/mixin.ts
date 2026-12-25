@@ -154,7 +154,7 @@ async function mountCanvasAsync(
     generation !== internal.gen() || internal.dead();
   const fallback = (reason: FallbackReason, err: unknown, memo?: RenderMemo): void => {
     if (superseded()) return; // superseded — abandon silently
-    console.warn(`@fluxgantt/core: Canvas renderer initialization failed (${reason}), using SVG.`, err);
+    console.warn(`@fluxgantt/core: Canvas renderer initialization failed (${reason}).`, err);
     mountSvg(internal, container, generation, taskCount, reason, memo);
   };
 
@@ -246,18 +246,13 @@ function finishMount(
     try {
       renderNow(internal, handle, getFocusedTaskId, memo);
     } catch (err) {
-      console.warn('@fluxgantt/core: paint failed.', err);
+      console.warn('@fluxgantt/core: paint', err);
       // The chart outgrew the <canvas> limit: SVG has none. Swapped after the mutation returns.
-      if ((err as Error).name === 'CanvasDimensionExceededError') {
-        queueMicrotask(() => {
-          if (internal.mountOf() !== state) return; // remounted, unmounted or destroyed since
-          const c = handle.container;
-          const had = c.contains(document.activeElement);
-          internal.teardown();
-          mountSvg(internal, c, internal.gen(), internal.tasks.size, 'dimension-exceeded');
-          if (had) c.querySelector<SVGElement>('[tabindex="0"]')?.focus({ preventScroll: true });
-        });
-      }
+      // A Canvas handle moves to SVG if the chart outgrew the <canvas> limit; SVG has none.
+      (handle as CanvasRendererHandle).swap?.(err, (container) => {
+        internal.teardown();
+        mountSvg(internal, container, internal.gen(), internal.tasks.size, 'dimension-exceeded');
+      });
     }
   };
   const disposeEffect = effect(paint);
