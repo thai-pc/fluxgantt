@@ -95,8 +95,8 @@ export function enableClickSelect(
   const listenerTarget = handle.pointerEventTarget;
 
   let down: DownState | null = null;
+  // A task, not a row index: rows move when tasks are added, removed or collapsed between clicks.
   let anchorTaskId: TaskId | undefined;
-  let anchorRowIndex: number | undefined;
   let disposed = false;
 
   listenerTarget.addEventListener('pointerdown', onPointerDown);
@@ -181,25 +181,27 @@ export function enableClickSelect(
       // Empty space inside the chart (grid/header/row-margin) — clear the selection.
       options.onClear();
       anchorTaskId = undefined;
-      anchorRowIndex = undefined;
       return;
     }
     if (hit.hitToggle) return; // Canvas: the toggle glyph belongs to `enableCollapseToggle`
 
-    if (event.shiftKey && anchorTaskId !== undefined && anchorRowIndex !== undefined) {
-      const lo = Math.min(anchorRowIndex, hit.rowIndex);
-      const hi = Math.max(anchorRowIndex, hit.rowIndex);
-      const ids = collectRowRange(getTasks, options.density, lo, hi, options.getCollapsedIds());
-      options.onRangeSelect(ids);
-      // Anchor is NOT moved by a Shift-click (spreadsheet/file-explorer convention).
-      return;
+    if (event.shiftKey && anchorTaskId !== undefined) {
+      const rows = layoutRows(getTasks(), options.density, options.getCollapsedIds());
+      const from = rows.findIndex((r) => r.task.id === anchorTaskId);
+      // A removed or hidden anchor falls through to a plain select.
+      if (from >= 0) {
+        // Anchor is NOT moved by a Shift-click (spreadsheet/file-explorer convention).
+        options.onRangeSelect(
+          rows.slice(Math.min(from, hit.rowIndex), Math.max(from, hit.rowIndex) + 1).map((r) => r.task.id),
+        );
+        return;
+      }
     }
 
     // Shift with no local anchor yet (Q2 fallback) is a plain select; Shift wins over Ctrl/Cmd.
     if (!event.shiftKey && (event.ctrlKey || event.metaKey)) options.onToggle(hit.taskId);
     else options.onSelect(hit.taskId);
     anchorTaskId = hit.taskId;
-    anchorRowIndex = hit.rowIndex;
   }
 
   function dispose(): void {
@@ -210,26 +212,4 @@ export function enableClickSelect(
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerCancel);
   }
-}
-
-/** Collects every task id whose *computed* row (via `layoutRows()`) falls within `[lo, hi]`
- *  inclusive, in row order — used by the Shift-range branch. Deliberately DOM-free: this used
- *  to query `handle.interactionRoot.querySelectorAll('[data-row-index]')` directly, which
- *  depended on every row in range having a real DOM node in the a11y layer — a windowed a11y
- *  layer (Canvas mode, spec-canvas-renderer-a11y-windowing.md) only builds DOM nodes for rows
- *  near the focused one, so that DOM-walk would silently drop rows outside the window from the
- *  range. Mirrors the precedent already set by `gantt.ts`'s `#commitKeyboardRangeSelect`, which
- *  computes the keyboard Shift+Arrow range the same way, from the same pure `layoutRows()`
- *  source of truth `enableKeyboardNav` already uses — identical behavior in SVG mode (whose DOM
- *  already reflects `layoutRows()` 1:1), and now also correct in windowed-Canvas mode. */
-function collectRowRange(
-  getTasks: () => readonly Task[],
-  density: Density,
-  lo: number,
-  hi: number,
-  collapsedIds: ReadonlySet<TaskId>,
-): TaskId[] {
-  return layoutRows(getTasks(), density, collapsedIds)
-    .filter((r) => r.rowIndex >= lo && r.rowIndex <= hi)
-    .map((r) => r.task.id);
 }
