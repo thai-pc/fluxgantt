@@ -30,13 +30,10 @@ export function assertPlainObject(raw: unknown, path: string): asserts raw is Re
 }
 
 export function assertNonEmptyString(raw: unknown, path: string, maxLen: number): string {
-  if (typeof raw !== 'string' || raw.length === 0) {
+  if (typeof raw !== 'string' || !raw) {
     throw new IoValidationError('expected a non-empty string', path);
   }
-  if (raw.length > maxLen) {
-    throw new IoValidationError(`string exceeds max length (${maxLen})`, path);
-  }
-  return raw;
+  return assertString(raw, path, maxLen);
 }
 
 /** Like `assertNonEmptyString` but tolerates an empty string (e.g. `Task.name` has no
@@ -51,26 +48,18 @@ export function assertString(raw: unknown, path: string, maxLen: number): string
   return raw;
 }
 
-export interface FiniteNumberRange {
-  min?: number;
-  max?: number;
-}
-
-export function assertFiniteNumber(raw: unknown, path: string, range: FiniteNumberRange = {}): number {
+/** A bound left out is `undefined`, and no number compares below or above `undefined`. */
+export function assertFiniteNumber(raw: unknown, path: string, min?: number, max?: number): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
     throw new IoValidationError('expected a finite number', path);
   }
-  if (range.min !== undefined && raw < range.min) {
-    throw new IoValidationError(`must be >= ${range.min}`, path);
+  if (raw < min!) {
+    throw new IoValidationError(`must be >= ${min}`, path);
   }
-  if (range.max !== undefined && raw > range.max) {
-    throw new IoValidationError(`must be <= ${range.max}`, path);
+  if (raw > max!) {
+    throw new IoValidationError(`must be <= ${max}`, path);
   }
   return raw;
-}
-
-export function assertFiniteNumberInRange(raw: unknown, min: number, max: number, path: string): number {
-  return assertFiniteNumber(raw, path, { min, max });
 }
 
 export function assertOneOf<T extends string>(raw: unknown, options: readonly T[], path: string): T {

@@ -21,7 +21,6 @@ import { MAX_CPM_HOURS } from '../compute/dependency-math.js';
 import {
   TASK_KINDS,
   assertFiniteNumber,
-  assertFiniteNumberInRange,
   assertNonEmptyString,
   assertOneOf,
   assertString,
@@ -105,27 +104,17 @@ export function exportCsv(tasks: readonly Task[], options?: ExportCsvOptions): s
 
 function cellValue(task: Task, col: CsvColumn, timezone: string): string {
   switch (col) {
-    case 'id':
-      return task.id;
-    case 'name':
-      return task.name;
     case 'start':
-      return dateInputToIso(task.start, timezone);
     case 'end':
-      return dateInputToIso(task.end, timezone);
+      return dateInputToIso(task[col], timezone);
     case 'duration':
       // `importCsv` rejects a non-finite number, so it is written as "not set".
       return Number.isFinite(task.duration) ? String(task.duration) : '';
     case 'progress':
       return String(task.progress);
-    case 'type':
-      return task.type;
-    case 'parent':
-      return task.parent === undefined ? '' : task.parent;
-    case 'notes':
-      return task.notes === undefined ? '' : task.notes;
-    case 'color':
-      return task.color === undefined ? '' : task.color;
+    default:
+      // The plain string columns; an unset optional one is an empty cell.
+      return task[col] ?? '';
   }
 }
 
@@ -210,15 +199,15 @@ export function importCsv(csv: string, options?: ImportCsvOptions): ImportCsvRes
     const start = assertParsableDateInput(get('start'), `${path}.start`);
     const end = assertParsableDateInput(get('end'), `${path}.end`);
     const progressCell = get('progress');
-    const progress = assertFiniteNumberInRange(
+    const progress = assertFiniteNumber(
       progressCell === undefined ? NaN : Number(progressCell),
+      `${path}.progress`,
       0,
       1,
-      `${path}.progress`,
     );
     const type = assertOneOf(get('type'), TASK_KINDS, `${path}.type`);
 
-    const duration = optional('duration', (v, at) => assertFiniteNumber(Number(v), at, { min: 0, max: MAX_CPM_HOURS }));
+    const duration = optional('duration', (v, at) => assertFiniteNumber(Number(v), at, 0, MAX_CPM_HOURS));
     const parent = optional('parent', (v, at) => assertNonEmptyString(v, at, limits.maxIdLength));
     const notes = optional('notes', (v, at) => assertString(v, at, limits.maxStringLength));
     const color = optional('color', (v, at) => validateColor(v, at, limits.maxStringLength));

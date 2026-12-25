@@ -22,7 +22,6 @@ import {
   DEPENDENCY_TYPES,
   TASK_KINDS,
   assertFiniteNumber,
-  assertFiniteNumberInRange,
   assertNonEmptyString,
   assertOneOf,
   assertPlainObject,
@@ -112,7 +111,6 @@ export function importJson(input: string | object, options?: ImportJsonOptions):
   const limits: ImportLimits = { ...DEFAULT_IMPORT_LIMITS, ...options?.limits };
   const raw = parseIfString(input, limits.maxInputLengthChars);
   const envelope = unwrapEnvelope(raw);
-  validateSchemaVersion(envelope);
   const tasks = validateAndBuildTasks(envelope.tasks, limits);
   const dependencies = validateAndBuildDependencies(envelope.dependencies, limits);
   return { tasks, dependencies };
@@ -132,6 +130,7 @@ function parseIfString(input: string | object, maxLen: number): unknown {
   }
 }
 
+/** The root object, with the envelope's schema version checked. The bare form has none. */
 function unwrapEnvelope(raw: unknown): Record<string, unknown> {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new IoValidationError('root must be an object', '$');
@@ -142,21 +141,16 @@ function unwrapEnvelope(raw: unknown): Record<string, unknown> {
     if (typeof fg !== 'object' || fg === null || Array.isArray(fg)) {
       throw new IoValidationError('fluxgantt must be an object', '$.fluxgantt');
     }
+    const version = (fg as Record<string, unknown>).schemaVersion;
+    if (version !== '1.0') {
+      throw new IoValidationError(
+        `unsupported schemaVersion "${typeof version === 'string' ? truncateForError(version) : typeof version}"`,
+        '$.fluxgantt.schemaVersion',
+      );
+    }
+    // exported_at is read-only metadata, not validated beyond being present-or-absent.
   }
   return obj;
-}
-
-function validateSchemaVersion(envelope: Record<string, unknown>): void {
-  if (!('fluxgantt' in envelope)) return; // bare form has no version to check
-  const fg = envelope.fluxgantt as Record<string, unknown>;
-  const version = fg.schemaVersion;
-  if (version !== '1.0') {
-    throw new IoValidationError(
-      `unsupported schemaVersion "${typeof version === 'string' ? truncateForError(version) : typeof version}"`,
-      '$.fluxgantt.schemaVersion',
-    );
-  }
-  // exported_at is read-only metadata, not validated beyond being present-or-absent.
 }
 
 function validateAndBuildTasks(rawTasksIn: unknown, limits: ImportLimits): TaskInput[] {
@@ -177,14 +171,14 @@ function validateAndBuildTasks(rawTasksIn: unknown, limits: ImportLimits): TaskI
     const name = assertString(raw.name, `${path}.name`, limits.maxNameLength);
     const start = assertParsableDateInput(raw.start, `${path}.start`);
     const end = assertParsableDateInput(raw.end, `${path}.end`);
-    const progress = assertFiniteNumberInRange(raw.progress, 0, 1, `${path}.progress`);
+    const progress = assertFiniteNumber(raw.progress, `${path}.progress`, 0, 1);
     const type = assertOneOf(raw.type, TASK_KINDS, `${path}.type`);
 
     // An optional field: absent (`undefined`) means "not set", anything else is validated by
     // `check` (handed the value and its error path).
     const optional = <T>(key: string, check: (value: unknown, at: string) => T): T | undefined =>
       raw[key] === undefined ? undefined : check(raw[key], `${path}.${key}`);
-    const duration = optional('duration', (v, at) => assertFiniteNumber(v, at, { min: 0, max: MAX_CPM_HOURS }));
+    const duration = optional('duration', (v, at) => assertFiniteNumber(v, at, 0, MAX_CPM_HOURS));
     const priority = optional('priority', assertFiniteNumber);
     const parent =
       raw.parent === null ? undefined : optional('parent', (v, at) => assertNonEmptyString(v, at, limits.maxIdLength));
@@ -239,7 +233,7 @@ function validateResourceAssignments(raw: unknown, path: string, limits: ImportL
     const itemPath = `${path}[${i}]`;
     assertPlainObject(item, itemPath);
     const resourceId = assertNonEmptyString(item.resourceId, `${itemPath}.resourceId`, limits.maxIdLength);
-    const units = assertFiniteNumberInRange(item.units, 0, 1, `${itemPath}.units`);
+    const units = assertFiniteNumber(item.units, `${itemPath}.units`, 0, 1);
     return { resourceId: toResourceId(resourceId), units };
   });
 }
@@ -269,7 +263,7 @@ function validateAndBuildDependencies(rawDepsIn: unknown, limits: ImportLimits):
     const lag =
       raw.lag === undefined
         ? undefined
-        : assertFiniteNumber(raw.lag, `${path}.lag`, { min: -MAX_CPM_HOURS, max: MAX_CPM_HOURS });
+        : assertFiniteNumber(raw.lag, `${path}.lag`, -MAX_CPM_HOURS, MAX_CPM_HOURS);
 
     result.push({
       from: toTaskId(from),
