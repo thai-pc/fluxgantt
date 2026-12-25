@@ -37,8 +37,7 @@ pnpm add @fluxgantt/vue         # optional: Vue 3 wrapper
 
 Render a chart in ~15 lines (same code as
 [`examples/plain-html-demo`](./examples/plain-html-demo);
-[open it on StackBlitz](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vanilla?file=src%2Fmain.ts&title=FluxGantt%20vanilla),
-live after the next release, 404 until then):
+[open it on StackBlitz](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vanilla?file=src%2Fmain.ts&title=FluxGantt%20vanilla)):
 
 ```ts
 import { createGantt, toTaskId } from '@fluxgantt/core';
@@ -87,8 +86,6 @@ Using React or Vue? See [`examples/react-vite-demo`](./examples/react-vite-demo)
 ([open on StackBlitz](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/react?file=src%2FApp.tsx&title=FluxGantt%20React)) and
 [`examples/vue-vite-demo`](./examples/vue-vite-demo)
 ([open on StackBlitz](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vue?file=src%2FApp.vue&title=FluxGantt%20Vue)).
-The StackBlitz links go live with the next release and return a 404 until then.
-
 ## Features (Core, MIT)
 
 - **Headless engine** — `createGantt()` needs no DOM. Schedule on the server, in a Worker, or in a
@@ -113,18 +110,19 @@ The StackBlitz links go live with the next release and return a 404 until then.
 Rendering, interaction, IO, theming and responsive behaviour are **opt-in mixins on separate
 subpath exports**, so you download what you compose and nothing else. Measured with `pnpm size`
 (gzip, ESM bundler output, **excluding the Temporal polyfill** — see below). The `createGantt()`,
-`+ withRender + withInteraction` and every-capability rows are hard budgets that fail CI; the others
-are tracked report-only:
+`+ withRender + withInteraction`, `+ withIo + withRender + withInteraction` and every-mixin rows are
+hard budgets that fail CI; the others are tracked report-only:
 
 | What you compose | gzip |
 |---|---|
 | `createGantt()` — headless engine only | **<!--sz:hello.2-->9.03<!--/sz--> KiB** |
-| `+ withIo` | <!--sz:io.2-->14.16<!--/sz--> KiB |
-| `+ withRender` — a painted chart | <!--sz:render.2-->16.48<!--/sz--> KiB |
-| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.04<!--/sz--> KiB** |
-| `+ withRender + withTheme` | <!--sz:theme.2-->17.16<!--/sz--> KiB |
-| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.47<!--/sz--> KiB |
-| Every capability composed | <!--sz:kitchen.2-->26.78<!--/sz--> KiB |
+| `+ withIo` | <!--sz:io.2-->14.33<!--/sz--> KiB |
+| `+ withRender` — a painted chart | <!--sz:render.2-->16.50<!--/sz--> KiB |
+| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.05<!--/sz--> KiB** |
+| `+ withRender + withTheme` | <!--sz:theme.2-->17.17<!--/sz--> KiB |
+| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.49<!--/sz--> KiB |
+| `+ withIo + withRender + withInteraction` | <!--sz:kitchen.2-->26.98<!--/sz--> KiB |
+| Every mixin composed (incl. grid and grid editing) | <!--sz:everything.2-->39.75<!--/sz--> KiB |
 
 **These figures exclude the Temporal polyfill.** Core reads `globalThis.Temporal` and ships no
 polyfill. Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**
@@ -179,9 +177,8 @@ Requirements: Node >= 22.19 (see `.nvmrc` for the exact pinned version), pnpm 10
 
 ## Links
 
-- **Docs site** — https://fluxgantt.thai-pc.com (Vocs; live once the Cloudflare Pages project is
-  connected). Its source lives in a separate repository; see
-  [`RELEASING.md`](./RELEASING.md#docs-site-cloudflare-pages).
+- **Docs site** — https://fluxgantt.thai-pc.com (Vocs). Its source lives in a separate repository; see
+  [`RELEASING.md`](./RELEASING.md#docs-site-cloudflare-workers).
 - **Examples** — [`examples/plain-html-demo`](./examples/plain-html-demo) (six pages: editable,
   read-only, selection, collapse, i18n, responsive) ·
   [`examples/react-vite-demo`](./examples/react-vite-demo) ·
@@ -190,7 +187,6 @@ Requirements: Node >= 22.19 (see `.nvmrc` for the exact pinned version), pnpm 10
   [examples page](https://fluxgantt.thai-pc.com/docs/examples).
   Open on StackBlitz, built from the latest npm release:
   [vanilla](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vanilla?file=src%2Fmain.ts&title=FluxGantt%20vanilla) · [React](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/react?file=src%2FApp.tsx&title=FluxGantt%20React) · [Vue](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vue?file=src%2FApp.vue&title=FluxGantt%20Vue) · [headless](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/headless?file=index.mjs&title=FluxGantt%20headless).
-  (The `stackblitz` branch these open is created by the next release; until then they 404.)
 - **Comparison** vs dhtmlx, Bryntum, SVAR and Frappe —
   [https://fluxgantt.thai-pc.com/docs/comparison](https://fluxgantt.thai-pc.com/docs/comparison)
 
