@@ -33,7 +33,11 @@ export type FluxGanttGridEditingProps = UseFluxGanttGridEditingConfig;
 
 /** The template ref of `<FluxGanttGridEditing>`: the grid ref plus `startCellEdit`, `cancelCellEdit` and
  *  `isEditingCell`. @beta */
-export type FluxGanttGridEditingRef = FluxGanttRef & GridCapability & GridEditingCapability;
+export type FluxGanttGridEditingRef = FluxGanttRef &
+  GridCapability &
+  GridEditingCapability & {
+    readonly instance: FluxGanttRef['instance'] & GridCapability & GridEditingCapability;
+  };
 
 /** What `useFluxGanttGridEditing` returns. @beta */
 export interface UseFluxGanttGridEditingResult {

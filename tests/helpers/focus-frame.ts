@@ -58,6 +58,6 @@ export async function accentShare(
       }
       return hit / (d.length / 4);
     },
-    [b64, rgb as number[], tol] as const,
+    [b64, [...rgb], tol] as const,
   );
 }

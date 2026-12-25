@@ -16,7 +16,8 @@ export type FluxGanttGridProps = UseFluxGanttGridConfig;
 
 /** The template ref of `<FluxGanttGrid>`: the full instance plus `getGridColumns`, `setGridColumns`,
  *  `resizeGridColumn` and `exportGridCsv`. @beta */
-export type FluxGanttGridRef = FluxGanttRef & GridCapability;
+export type FluxGanttGridRef = FluxGanttRef &
+  GridCapability & { readonly instance: FluxGanttRef['instance'] & GridCapability };
 
 /** What `useFluxGanttGrid` returns. @beta */
 export interface UseFluxGanttGridResult {

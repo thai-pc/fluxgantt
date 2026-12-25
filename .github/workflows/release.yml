@@ -16,8 +16,8 @@ permissions:
 jobs:
   # Nothing is published from a commit that CI has not passed. Polling, not `on: workflow_run`,
   # keeps `github.sha` on the pushed commit (changesets/action resets its branch to it) and keeps
-  # this run's event `push`, which stackblitz-examples.yml checks. A newer push cancels the older
-  # CI run, so this job then fails and the newer commit's Release does the work.
+  # this run's event `push`, which stackblitz-examples.yml checks. ci.yml never cancels a push run,
+  # so every commit on master gets a CI result for this job to wait on.
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 60
