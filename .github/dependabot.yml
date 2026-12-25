@@ -5,3 +5,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # pnpm workspace: the root lockfile covers every package and example.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # One PR for routine updates; majors still arrive one by one.
+      minor-and-patch:
+        update-types: [minor, patch]
