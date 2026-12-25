@@ -1,6 +1,6 @@
 // Bundle-size runner. Two size-limit configs, two policies (see CLAUDE.md golden rule 5):
 //   .size-limit.json       HARD gates (4 fixtures): over the limit fails the run.
-//   .size-limit.soft.json  REPORT-ONLY (9 fixtures): printed, never fails; warns when a fixture is
+//   .size-limit.soft.json  REPORT-ONLY (10 fixtures): printed, never fails; warns when a fixture is
 //                          over its reference limit or grew > SOFT_GROWTH_PCT vs size-limit/baselines.json.
 //
 //   node scripts/size.mjs                    all fourteen fixtures; exit 1 only if a hard gate fails

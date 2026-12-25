@@ -16,6 +16,34 @@ pnpm add @fluxgantt/vue @fluxgantt/core
 
 Peer dependency: `vue` `^3.4.0`.
 
+## Temporal
+
+FluxGantt does all date math with the [Temporal API](https://tc39.es/proposal-temporal/docs/) and
+bundles no polyfill. Check your target browsers; Safari, older browsers and Node 22/24 need one:
+
+```bash
+pnpm add @js-temporal/polyfill
+```
+
+```ts
+// temporal.ts
+import { Temporal } from '@js-temporal/polyfill';
+
+// A no-op where Temporal is native. The cast goes through `unknown` because TypeScript 6's own
+// `Temporal` types do not overlap the polyfill's.
+(globalThis as unknown as { Temporal?: typeof Temporal }).Temporal ??= Temporal;
+```
+
+Import it first in your entry file (`import './temporal';` in `main.ts`), before anything creates a
+chart.
+
+### Server rendering
+
+The component renders an empty `<div>` on the server and mounts in the browser, but the instance is
+still created on the server. So server rendering with tasks on Node 22/24 needs the polyfill there
+too (in Nuxt, install it from a plugin that runs on both sides), or wrap the chart in `<ClientOnly>`
+so nothing is created on the server.
+
 ## Usage
 
 ```vue
@@ -54,10 +82,22 @@ function onTaskMoved(task: Task, prevStart: unknown) {
 ## Uncontrolled data
 
 Every config prop (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `locale`, `ariaLabel`, `messages`,
-`canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `schedulingMode`, `historyLimit`, `initialCollapsed`,
+`canvasViewportHeight`, `readOnly`, `enableDependencyDrag`, `enableCriticalPath`, `rtl`, `schedulingMode`, `historyLimit`, `initialCollapsed`,
 `rollup`, e.g. `:rollup="computeRollup"` with `computeRollup` from `@fluxgantt/core`) is **read once**, when the underlying `GanttInstance` is created. The instance is the
 source of truth afterward — there is no prop→store diffing. Mutate through the instance, which
 `useFluxGantt()` exposes as a ref.
+
+The `<FluxGantt>` template ref has every chart method. To compose a core mixin, pass
+`ref.instance`, the real `GanttInstance`, not the ref itself (the ref is a copy of the bound methods):
+
+```ts
+import { ref } from 'vue';
+import { withIo } from '@fluxgantt/core/io';
+import type { FluxGanttRef } from '@fluxgantt/vue';
+
+const gantt = ref<FluxGanttRef>(); // <FluxGantt ref="gantt" ... />
+const exportJson = () => withIo(gantt.value!.instance).exportJson();
+```
 
 `theme` and `onTaskChange` are the reactive props; changing `theme` calls `setTheme()` on the instance. It defaults to
 `'light'` (not core's `'auto'`, so existing charts do not flip on a dark-mode OS); pass

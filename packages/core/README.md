@@ -91,6 +91,12 @@ is a function, not a prototype method:
 | `@fluxgantt/core/interaction` | `withInteraction()` — drag-move, drag-resize, draw dependencies, keyboard navigation, undo/redo and zoom shortcuts |
 | `@fluxgantt/core/theme` | `withTheme()` — light/dark and `--fg-*` design tokens |
 | `@fluxgantt/core/responsive` | `withResponsive()` — touch gestures and a layout that adapts to the container |
+| `@fluxgantt/core/viewport` | `withViewport()` — `scrollToTask`, `scrollToDate`, `setDensity` |
+| `@fluxgantt/core/conflicts` | `withConflicts()` — `detectConflicts()` and the `conflict:detected` event (headless) |
+| `@fluxgantt/core/edit-hooks` | `withEditHooks()` — `task:activated` / `task:context-requested` for your own dialogs and menus |
+| `@fluxgantt/core/rtl` | `withRtl()` — mirrored right-to-left chart |
+| `@fluxgantt/core/grid` | `withGrid()` — pinned columns and grid CSV export (beta) |
+| `@fluxgantt/core/grid-editing` | `withGridEditing()` — inline cell editors (beta) |
 
 ## Built in, no extra import
 
@@ -127,15 +133,16 @@ focused row. These are off under `readOnly`.
 
 ## Bundle size
 
-Measured gzip against real fixtures in CI (the first, third and fourth rows are hard budgets that
-fail CI; `+ withRender()` is tracked report-only):
+Measured gzip against real fixtures in CI (every row is a hard budget that fails CI, except
+`+ withRender()`, which is tracked report-only):
 
 | Composition | gzip |
 |---|---|
 | `createGantt()` alone | 9.03 KiB |
-| `+ withRender()` | 16.48 KiB |
-| `+ withRender() + withInteraction()` | 22.04 KiB |
-| everything | 26.78 KiB |
+| `+ withRender()` | 16.50 KiB |
+| `+ withRender() + withInteraction()` | 22.05 KiB |
+| `+ withIo() + withRender() + withInteraction()` | 26.98 KiB |
+| every mixin, including grid and grid editing | 39.75 KiB |
 
 These figures **exclude the Temporal polyfill**: core bundles none and reads `globalThis.Temporal`.
 Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**

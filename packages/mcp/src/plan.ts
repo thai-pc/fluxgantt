@@ -169,12 +169,19 @@ export class PlanSession {
     // The new task needs an id for the reference checks; the store generates the real one.
     const probe = { ...draft, id: taskId ?? toTaskId('\u0000new') };
     this.#check([...gantt.getTasks(), probe]);
+    if (end !== undefined) {
+      // The span is what `#assertSpan` walks, so it is bounded as well as the duration.
+      if (duration !== undefined) {
+        this.#check([...gantt.getTasks(), { ...probe, duration: undefined }]);
+      }
+      this.#assertSpan(input.start, end, duration);
+    }
     const computedEnd = end ?? this.#endAfter(input.start, duration ?? 0);
     return this.#view(this.#commit(() => gantt.addTask({ ...draft, end: computedEnd } as TaskInput)));
   }
 
   updateTask(input: UpdateTaskInput) {
-    const { gantt, calendar } = this.#plan;
+    const { gantt } = this.#plan;
     const { id, start, end, duration, parent, ...rest } = input;
     const task = this.#need(toTaskId(id));
     const patch: Record<string, unknown> = defined({ ...rest, start, end, duration });
@@ -188,7 +195,9 @@ export class PlanSession {
       ...patch,
       ...(rescheduled ? { duration } : {}),
     };
-    this.#check(gantt.getTasks().map((t) => (t.id === task.id ? draft : t)));
+    const check = (d: PlanTask) =>
+      this.#check(gantt.getTasks().map((t) => (t.id === task.id ? d : t)));
+    check(draft);
 
     if (rescheduled) {
       const newStart = start ?? task.start;
@@ -198,14 +207,10 @@ export class PlanSession {
         patch.end = this.#endAfter(newStart, hours);
         if (task.duration !== undefined) patch.duration = hours;
       } else {
-        const startNs = instantOf(draft.start ?? newStart, calendar.timezone, 'start');
-        if (instantOf(end, calendar.timezone, 'end') < startNs) {
-          throw new Error('end is before start');
-        }
+        if (duration !== undefined) check({ ...draft, duration: undefined });
+        const hours = this.#assertSpan(newStart, end, duration);
         // CPM prefers a stored duration over the dates, so keep the two consistent.
-        if (duration === undefined && task.duration !== undefined) {
-          patch.duration = differenceInWorkingHours(newStart, end, calendar);
-        }
+        if (duration === undefined && task.duration !== undefined) patch.duration = hours();
       }
     }
     return this.#view(this.#commit(() => gantt.updateTask(task.id, patch as TaskPatch)));
@@ -302,6 +307,27 @@ export class PlanSession {
       throw error;
     }
     return result;
+  }
+
+  /**
+   * Rejects an `end` before `start`, and a `duration` that is not the working time between them.
+   * Returns that working time, computed on demand.
+   */
+  #assertSpan(start: DateInput, end: DateInput, duration: number | undefined): () => number {
+    const { calendar } = this.#plan;
+    if (instantOf(end, calendar.timezone, 'end') < instantOf(start, calendar.timezone, 'start')) {
+      throw new Error('end is before start');
+    }
+    const hours = () => differenceInWorkingHours(start, end, calendar);
+    if (duration !== undefined) {
+      const actual = hours();
+      if (Math.abs(actual - duration) > 1e-6) {
+        throw new Error(
+          `duration ${duration} contradicts start and end (${actual} working hours); give only one of end or duration`,
+        );
+      }
+    }
+    return hours;
   }
 
   /** `start` plus working hours. Checked, so a computed date cannot leave the accepted window. */

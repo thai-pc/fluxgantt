@@ -66,8 +66,13 @@ import type {
  * `mount`/`unmount`/`refresh`, and anything a consumer composes on later): a mixin
  * `Object.assign`s plain closures directly onto the instance, so those methods are own
  * properties and never appear on the prototype chain the way the base class's do.
+ *
+ * The bound copy is not the instance, so mixins (`withIo(...)`) reject it. `instance` carries the
+ * real one.
  */
-export function exposableInstance(instance: GanttInstance): GanttInstance {
+export function exposableInstance<I extends GanttInstance>(
+  instance: I,
+): GanttInstance & { readonly instance: I } {
   const bound: Record<string, unknown> = {};
   const seen = new Set<string>();
   let proto: object | null = instance;
@@ -82,7 +87,8 @@ export function exposableInstance(instance: GanttInstance): GanttInstance {
     }
     proto = Object.getPrototypeOf(proto);
   }
-  return bound as unknown as GanttInstance;
+  bound['instance'] = instance;
+  return bound as unknown as GanttInstance & { readonly instance: I };
 }
 
 /** Loosely typed `emit`, so one bridge serves the default and the grid components. */

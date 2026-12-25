@@ -6,9 +6,8 @@ repo so it can be reviewed and edited like anything else.
 **Send only when all three are true:**
 
 1. ~~`@fluxgantt/core` is published to npm.~~ **Done** — `0.2.0` on npm since 2026-09-24.
-2. The docs site is deployed at a public URL (`https://fluxgantt.thai-pc.com`). Still open until the
-   owner connects the Cloudflare Pages project (`RELEASING.md` → Docs site); until then every docs
-   link in this draft resolves to nothing.
+2. ~~The docs site is deployed at a public URL (`https://fluxgantt.thai-pc.com`).~~ **Done** — it is live
+   (`RELEASING.md` → Docs site).
 3. ~~The three demo GIFs exist.~~ **Done** — `docs/launch/assets/*.gif`. A Gantt library submitted without a moving picture of a bar being
    dragged will be ignored.
 
@@ -20,11 +19,11 @@ Timing per §15.2: Tuesday, ~08:00 PT.
 
 The 80-character limit is the real constraint. Candidates, all measured:
 
-> Show HN: FluxGantt – MIT Gantt chart library, <!--sz:hello.1-->7.3<!--/sz--> KiB headless core, TypeScript — 79 chars
+> Show HN: FluxGantt – MIT Gantt chart library, <!--sz:hello.1-->9.0<!--/sz--> KiB headless core, TypeScript — 79 chars
 
 > Show HN: FluxGantt – a TypeScript-first, MIT-licensed Gantt chart library — 73 chars
 
-> Show HN: FluxGantt – an MIT Gantt library with a headless <!--sz:hello.1-->7.3<!--/sz--> KiB core — 70 chars
+> Show HN: FluxGantt – an MIT Gantt library with a headless <!--sz:hello.1-->9.0<!--/sz--> KiB core — 70 chars
 
 Recommend the first. The number is the differentiator and putting it in the title makes the
 comparison argument before anyone clicks.
@@ -58,7 +57,7 @@ architecture rather than the feature list:
 
 **The engine is headless.** `createGantt()` imports no DOM API. It holds the task store, the
 dependency graph, the working-calendar math and the critical-path solver, and it runs in Node, in a
-Worker, or in a test with no jsdom. That configuration is <!--sz:hello.1-->7.3<!--/sz--> KiB gzip. Rendering is something you
+Worker, or in a test with no jsdom. That configuration is <!--sz:hello.1-->9.0<!--/sz--> KiB gzip. Rendering is something you
 opt into.
 
 **Capabilities are separate subpath exports, not methods on a class.** This was the single most
@@ -66,8 +65,8 @@ useful thing I learned building it: class prototype methods can never be tree-sh
 monolithic `Gantt` facade bills every consumer for the renderer, the drag handlers and the CSV
 exporter whether they call them or not. Splitting the facade into a base plus opt-in mixins
 (`withRender`, `withInteraction`, `withIo`, `withTheme`, `withResponsive`) took hello-world from
-22.3 KiB to <!--sz:hello.1-->7.3<!--/sz--> KiB without deleting a single feature. An editable chart is <!--sz:editable.1-->19.2<!--/sz--> KiB. Everything
-composed is <!--sz:kitchen.1-->23.8<!--/sz--> KiB. The hello-world, editable and everything-composed sizes are hard CI gates. These figures exclude the Temporal polyfill (~45.8 KiB gzip), which runtimes without native Temporal (Node 22/24, older browsers) need.
+22.3 KiB to 7.4 KiB without deleting a single feature (it is <!--sz:hello.1-->9.0<!--/sz--> KiB today, after later additions). An editable chart is <!--sz:editable.1-->22.1<!--/sz--> KiB. With io, render
+and interaction composed it is <!--sz:kitchen.1-->27.0<!--/sz--> KiB. The hello-world, editable and io + render + interaction sizes are hard CI gates. These figures exclude the Temporal polyfill (~45.8 KiB gzip), which runtimes without native Temporal (Node 22/24, older browsers) need.
 
 **All date math goes through the Temporal API**, never native `Date`. A Gantt chart is date
 arithmetic wearing a UI, and native `Date` gets DST transitions and timezones wrong in ways that
@@ -91,7 +90,7 @@ tasks.
 What it doesn't: resource leveling, baselines, task constraints and MS Project XML are planned for a
 paid Pro tier (a perpetual licence that allows SaaS use; planned, not on sale) — worth saying
 plainly, since dhtmlx Community ships MS Project I/O for free today.
-No Svelte or Angular wrapper yet. No pinch-to-zoom. The core is and stays MIT.
+No Svelte or Angular wrapper yet. The core is and stays MIT.
 
 I'd particularly like to hear from anyone who has embedded a Gantt in a product and hit the limits
 of one of the existing libraries — I'd rather find out now which of my assumptions about what
@@ -107,14 +106,14 @@ re-measurable from the repo.
 **"Another Gantt library?"** — Yes, and the differentiator is deliberately not the feature list,
 which dhtmlx wins. It's that the engine is separable from the DOM and the bytes are budgeted in CI.
 
-**"How does it compare to Frappe?"** — Frappe is smaller (14.9 KiB vs <!--sz:editable.1-->19.2<!--/sz--> KiB for an editable chart)
+**"How does it compare to Frappe?"** — Frappe is smaller (14.9 KiB vs <!--sz:editable.1-->22.1<!--/sz--> KiB for an editable chart)
 and simpler. Link the comparison page and *lead with Frappe winning that row*. Anyone who checks
 will find it out in thirty seconds; saying it first is the only position that survives scrutiny.
 
-**"Is the <!--sz:hello.1-->7.3<!--/sz--> KiB number real?"** — It's `pnpm size` output on a bundled, tree-shaken, gzipped
+**"Is the <!--sz:hello.1-->9.0<!--/sz--> KiB number real?"** — It's `pnpm size` output on a bundled, tree-shaken, gzipped
 fixture that mounts nothing, and it's enforced on every PR. It excludes the Temporal polyfill
 (~45.8 KiB gzip), which you only ship to runtimes without native Temporal (Node 22/24, older browsers). It is genuinely the headless
-configuration and genuinely not a chart. An editable chart is <!--sz:editable.1-->19.2<!--/sz--> KiB; that's the number to quote if
+configuration and genuinely not a chart. An editable chart is <!--sz:editable.1-->22.1<!--/sz--> KiB; that's the number to quote if
 someone accuses the small one of being cherry-picked — because it is a fair accusation about a
 library people want for its UI.
 

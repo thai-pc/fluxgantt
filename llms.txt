@@ -80,8 +80,8 @@ gantt.mount(document.getElementById('gantt')!);
 
 ## Size
 
-All figures are gzip and **exclude the Temporal polyfill**: `createGantt()` alone about 8.4 KiB,
-with `withRender` + `withInteraction` about 21 KiB. Where Temporal is not native, add about
+All figures are gzip and **exclude the Temporal polyfill**: `createGantt()` alone about 9 KiB,
+with `withRender` + `withInteraction` about 22 KiB. Where Temporal is not native, add about
 45.8 KiB gzip for `@js-temporal/polyfill`.
 
 ## Not included
