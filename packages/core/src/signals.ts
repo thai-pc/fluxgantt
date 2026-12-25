@@ -108,17 +108,8 @@ class ComputedImpl<T> extends ReactiveNode implements ReadonlySignal<T> {
   }
 
   peek(): T {
-    if (this.#dirty) {
-      const prev = activeSub;
-      activeSub = null;
-      try {
-        this.#value = this.#fn();
-      } finally {
-        activeSub = prev;
-      }
-      this.#dirty = false;
-    }
-    return this.#value as T;
+    // Through `value`, so that a first read here still subscribes to the dependencies.
+    return untracked(() => this.value);
   }
 }
 
