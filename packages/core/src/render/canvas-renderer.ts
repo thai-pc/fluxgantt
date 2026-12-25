@@ -155,6 +155,8 @@ import type {
 } from '../types.js';
 
 export interface CanvasRendererInput {
+  /** Same contract as `SvgRendererInput.rev`: equal tokens reuse the cached layout. */
+  readonly rev?: number;
   readonly tasks: readonly Task[];
   readonly dependencies: readonly Dependency[];
   /** Optional — output of `computeCriticalPath()` called by the caller. `undefined` =
@@ -746,6 +748,17 @@ function cssEscapeAttr(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
+/** What a repaint derives from the data and options alone (not from the scroll position). */
+interface CanvasLayout {
+  /** The calendar date it was made on: the today column and line follow the clock. */
+  readonly day: string;
+  readonly timeScale: TimeScale;
+  readonly rows: readonly RowLayout[];
+  // Filled after the guards that can still reject the frame.
+  gridColumns?: GridColumn[];
+  bars?: Map<TaskId, TaskBarLayout>;
+}
+
 /**
  * Creates and mounts a Canvas renderer into `container` — appends one
  * `<canvas class="fg-timeline-canvas">` child plus one hidden `<div class="fg-timeline-a11y-
@@ -831,7 +844,9 @@ export function createCanvasRenderer(
   // `container.scrollTop` exactly as the user/host left it. A `Symbol` sentinel (not `undefined`)
   // distinguishes "never rendered yet" from "rendered once with a resolved focus of `undefined`"
   // (only reachable when `rows` is empty) — both must still trigger the very first auto-scroll.
-  let warnedTasks: readonly Task[] | undefined; // the list the end-before-start warning was about
+  // The O(tasks) and O(days) derivations of the current data and options. Scroll, resize and focus
+  // repaints reuse it; `update()` (a new data revision) and `setOptions()` drop it.
+  let layout: CanvasLayout | undefined;
   const NEVER_RENDERED = Symbol('canvas-renderer:never-rendered');
   let lastFocusedTaskId: TaskId | undefined | typeof NEVER_RENDERED = NEVER_RENDERED;
   let seenRows: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
@@ -1028,10 +1043,16 @@ export function createCanvasRenderer(
     update(nextInput: CanvasRendererInput, nextOptions?: Partial<CanvasRendererOptions>): void {
       if (destroyed) return;
       const previousState = state;
+      // Same data token and every passed option equal (any doubt means a new layout).
+      let same = nextInput.rev !== undefined && nextInput.rev === state.input.rev;
+      for (const k in nextOptions)
+        same &&= nextOptions[k as keyof CanvasRendererOptions] === state.options[k as keyof CanvasRendererOptions];
+      if (!same) layout = undefined;
       state = { ...state, input: nextInput, options: { ...state.options, ...nextOptions } };
       try {
         render();
       } catch (err) {
+        layout = undefined; // it may describe the rejected input
         // Roll back the WHOLE state object at once (input, options, AND timeScale) —
         // atomic-by-construction, so every piece of state this handle exposes reflects the
         // last SUCCESSFUL render, never a half-applied new one, no matter which guard inside
@@ -1043,10 +1064,12 @@ export function createCanvasRenderer(
     setOptions(nextOptions: Partial<CanvasRendererOptions>): void {
       if (destroyed) return;
       const previousState = state;
+      layout = undefined;
       state = { ...state, options: { ...state.options, ...nextOptions } };
       try {
         render();
       } catch (err) {
+        layout = undefined; // it may describe the rejected options
         state = previousState;
         throw err;
       }
@@ -1262,6 +1285,43 @@ export function createCanvasRenderer(
     }
   }
 
+  function layoutFrame(calendar: WorkingCalendar, viewMode: ViewMode, density: Density, day: string): CanvasLayout {
+    const optionRange = state.options.timeRange;
+    const range = optionRange
+      ? {
+          start: normalizeDate(optionRange.start, calendar.timezone),
+          end: normalizeDate(optionRange.end, calendar.timezone),
+        }
+      : deriveTimeRange(state.input.tasks, viewMode, calendar);
+    return {
+      day,
+      timeScale: createTimeScale(range, viewMode, calendar),
+      // (spec-collapse-expand.md §6.3) — MUST thread `collapsedIds` here, same as `dragView()`:
+      // hit-testing and the paint pass must not disagree about the rows.
+      rows: layoutRows(state.input.tasks, density, state.input.collapsedIds),
+    };
+  }
+
+  /** Every bar (dependency arrows reach outside the painted window), computed once per layout. */
+  function layoutBars(timeScale: TimeScale, rows: readonly RowLayout[], rowHeight: number): Map<TaskId, TaskBarLayout> {
+    const bars = new Map<TaskId, TaskBarLayout>();
+    let clampedCount = 0;
+    for (const row of rows) {
+      bars.set(row.task.id, layoutTaskBar(row.task, timeScale, row, rowHeight, state.input.rollup));
+      if (row.task.type !== 'milestone' && timeScale.dateToX(row.task.end) < timeScale.dateToX(row.task.start)) {
+        clampedCount++;
+      }
+    }
+    if (clampedCount > 0) {
+      // Single summary warning per data change — parity/debuggability with svg-renderer.ts's
+      // identical guard, cheap to keep consistent.
+      console.warn(
+        `@fluxgantt/core canvas-renderer: ${clampedCount} task(s) have end before start — bar width clamped to 0.`,
+      );
+    }
+    return bars;
+  }
+
   function renderPixels(): void {
     const calendar = state.input.calendar ?? DEFAULT_CALENDAR;
     const viewMode = state.options.viewMode ?? DEFAULT_VIEW_MODE;
@@ -1273,15 +1333,13 @@ export function createCanvasRenderer(
       MAX_ARIA_NAME_LENGTH,
     );
 
-    const optionRange = state.options.timeRange;
-    const range = optionRange
-      ? {
-          start: normalizeDate(optionRange.start, calendar.timezone),
-          end: normalizeDate(optionRange.end, calendar.timezone),
-        }
-      : deriveTimeRange(state.input.tasks, viewMode, calendar);
+    // "Today" is read from the real clock only here, at the DOM boundary — never inside a
+    // pure `renderer-base.ts` function.
+    const now = getTemporal().Now.zonedDateTimeISO(calendar.timezone);
+    const day = now.toPlainDate().toString();
+    if (layout?.day !== day) layout = layoutFrame(calendar, viewMode, density, day);
+    const { timeScale, rows } = layout;
 
-    const timeScale = createTimeScale(range, viewMode, calendar);
     // NOTE: `state.timeScale = timeScale` is deliberately NOT assigned here — deferred until
     // after EVERY guard that can still throw has passed (the dimension guard below, AND
     // `computeGridColumns`'s own `MAX_GRID_COLUMNS` guard further down), so `getTimeScale()`
@@ -1289,10 +1347,6 @@ export function createCanvasRenderer(
     // (spec-canvas-row-limit-fix.md §5.2, hardened per its own follow-up review).
 
     const rowHeight = ROW_HEIGHT[density];
-    // (spec-collapse-expand.md §6.3) — MUST thread `collapsedIds` here, same as
-    // `hitTestRow()`'s own independent call above: not optional, see that call site's comment.
-    const rows = layoutRows(state.input.tasks, density, state.input.collapsedIds);
-
     // Host/mixin-supplied widths are untrusted numeric input (security.md: validate, don't
     // propagate) — a `NaN`, Infinity or negative value would poison every x coordinate and the
     // dimension guard below, so it degrades to the default instead. Kept byte-for-byte
@@ -1391,38 +1445,17 @@ export function createCanvasRenderer(
       }
     }
 
-    // "Today" is read from the real clock only here, at the DOM boundary — never inside a
-    // pure `renderer-base.ts` function.
-    const now = getTemporal().Now.zonedDateTimeISO(calendar.timezone);
     // `computeGridColumns` has its own independent `MAX_GRID_COLUMNS` guard (anti-DoS,
     // `renderer-base.ts`) that can throw here — unrelated to, and checked after, the
     // dimension guard above, but still strictly before any state mutation/canvas paint.
-    const gridColumns = computeGridColumns(timeScale, viewMode, calendar, locale, now);
+    const gridColumns = (layout.gridColumns ??= computeGridColumns(timeScale, viewMode, calendar, locale, now));
 
     // First mutation of exposed state, now that EVERY guard that could still throw has
     // passed — this frame WILL complete successfully from here on.
     state.timeScale = timeScale;
     currentLabelColumnWidth = offsetX;
 
-    const barByTaskId = new Map<TaskId, TaskBarLayout>();
-    let clampedCount = 0;
-    for (const row of rows) {
-      const bar = layoutTaskBar(row.task, timeScale, row, rowHeight, state.input.rollup);
-      barByTaskId.set(row.task.id, bar);
-      if (
-        row.task.type !== 'milestone' &&
-        timeScale.dateToX(row.task.end) < timeScale.dateToX(row.task.start)
-      ) {
-        clampedCount++;
-      }
-    }
-    // Once per task list: a scroll frame repaints the same data.
-    if (clampedCount > 0 && warnedTasks !== state.input.tasks) {
-      warnedTasks = state.input.tasks;
-      console.warn(
-        `@fluxgantt/core canvas-renderer: ${clampedCount} task(s) have end before start — bar width clamped to 0.`,
-      );
-    }
+    const barByTaskId = (layout.bars ??= layoutBars(timeScale, rows, rowHeight));
 
     const criticalIds = new Set(state.input.criticalPath?.criticalTaskIds ?? []);
     const selectedIds = new Set(state.input.selectedTaskIds ?? []);
