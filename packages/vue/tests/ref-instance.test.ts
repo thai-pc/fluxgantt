@@ -41,6 +41,18 @@ describe('template ref `instance`', () => {
     wrapper.unmount();
   });
 
+  it('withIo() works on the template ref itself', () => {
+    const exposed = ref<FluxGanttRef | null>(null);
+    const Host = defineComponent({
+      setup: () => () => h(FluxGantt, { tasks, ref: (r: unknown) => (exposed.value = r as FluxGanttRef) }),
+    });
+    const wrapper = mount(Host);
+    const io = withIo(exposed.value!);
+    expect(io.exportJson().tasks.map((t) => t.id)).toEqual(['a']);
+    expect(io.exportCsv()).toContain('a');
+    wrapper.unmount();
+  });
+
   it('types the grid capabilities on ref.instance', () => {
     expectTypeOf<FluxGanttGridRef['instance']['getGridColumns']>().toBeFunction();
     expectTypeOf<FluxGanttGridEditingRef['instance']['startCellEdit']>().toBeFunction();
