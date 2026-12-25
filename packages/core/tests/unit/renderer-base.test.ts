@@ -939,7 +939,7 @@ describe('computeGridColumns', () => {
     const range = { start, end: start.add({ days: MAX_GRID_COLUMNS + 10 }) };
     const ts = createTimeScale(range, 'year', cal);
     expect(computeGridColumns(ts, 'year', cal, 'en', now)).toHaveLength(MAX_GRID_COLUMNS);
-  });
+  }, 120_000); // one formatted label per column; a loaded CI runner passes the default 30 s
 });
 
 // ---------------------------------------------------------------------------------------

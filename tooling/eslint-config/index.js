@@ -5,7 +5,16 @@ import tseslint from 'typescript-eslint';
 /** Shared FluxGantt config. Spread into a package's eslint.config.js. */
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'build/**', '.turbo/**', 'coverage/**', 'node_modules/**'],
+    ignores: [
+      'dist/**',
+      'build/**',
+      '.turbo/**',
+      'coverage/**',
+      'node_modules/**',
+      // tsup's temporary config bundle: a `build` running next to `lint` deletes it between
+      // ESLint listing and reading it, which fails the lint with ENOENT.
+      '**/tsup.config.bundled_*.mjs',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
