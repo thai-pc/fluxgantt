@@ -1,3 +1,4 @@
+import pkg from '../package.json' with { type: 'json' };
 import './temporal.js';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { PlanSession } from './plan.js';
@@ -31,7 +32,7 @@ const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint:
 /** Registers the tools over `session`. Errors thrown by a handler become `isError` results. */
 export function createServer(session: PlanSession): McpServer {
   const server = new McpServer(
-    { name: 'fluxgantt', version: '0.0.0' },
+    { name: 'fluxgantt', version: pkg.version },
     {
       instructions: INSTRUCTIONS,
       // Bounds argument size before schema validation; the largest legit payload is the holidays.
