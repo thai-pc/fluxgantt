@@ -240,8 +240,25 @@ function finishMount(
   // `getFocusedTaskId` is captured directly from this closure (NOT read back off the mount
   // state) because `effect()` runs its callback synchronously, immediately, on this very call —
   // BEFORE the mount state is stored below.
+  // A paint error stops here: it runs inside the mutation that triggered it, which must still
+  // finish (events, history).
   const paint = (): void => {
-    renderNow(internal, handle, getFocusedTaskId, memo);
+    try {
+      renderNow(internal, handle, getFocusedTaskId, memo);
+    } catch (err) {
+      console.warn('@fluxgantt/core: paint failed.', err);
+      // The chart outgrew the <canvas> limit: SVG has none. Swapped after the mutation returns.
+      if ((err as Error).name === 'CanvasDimensionExceededError') {
+        queueMicrotask(() => {
+          if (internal.mountOf() !== state) return; // remounted, unmounted or destroyed since
+          const c = handle.container;
+          const had = c.contains(document.activeElement);
+          internal.teardown();
+          mountSvg(internal, c, internal.gen(), internal.tasks.size, 'dimension-exceeded');
+          if (had) c.querySelector<SVGElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+        });
+      }
+    }
   };
   const disposeEffect = effect(paint);
 

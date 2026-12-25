@@ -426,7 +426,8 @@ export interface GanttEventMap {
    *  signature) but this event fires later, once the internally lazy-loaded Canvas module has
    *  resolved and painted (or, on any Canvas-path failure, once the SVG fallback has painted
    *  instead) — this is the intended way for a host to know a large-project chart has become
-   *  visible. Never fires on `unmount()`/`destroy()`. */
+   *  visible. Fires once more, with `renderer: 'svg'`, if a mounted Canvas chart later outgrows
+   *  the `<canvas>` size limit and is swapped to SVG. Never fires on `unmount()`/`destroy()`. */
   'renderer:selected': [state: RendererSelectedPayload];
   /** Fires from the opt-in `withConflicts()` mixin (`@fluxgantt/core/conflicts`) when the SET of
    *  schedule conflicts changes while at least one listener is subscribed; `[]` when they clear.
