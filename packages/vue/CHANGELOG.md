@@ -1,5 +1,39 @@
 # @fluxgantt/vue
 
+## 0.8.0
+
+### Minor Changes
+
+- 2c85c2a: `useFluxGantt` (and the grid hooks and composables) now follows its container element: a chart whose
+  container appears after the first render, or is replaced, mounts there instead of staying blank.
+  
+  Vue: the `<FluxGantt>` template ref now has `instance`, the real `GanttInstance`. Pass it to core
+  mixins (`withIo(ganttRef.value.instance)`); passing the ref itself throws. Existing method calls on
+  the ref are unchanged.
+  
+  Beta: `FluxGanttGridRef` and `FluxGanttGridEditingRef` also type `instance` with their grid capabilities.
+  Additive for `FluxGanttRef` and `useFluxGantt().instance`: the same members as before, plus `instance`.
+  
+  READMEs: Temporal polyfill setup and server rendering notes; `rtl` and `enableCriticalPath` in the
+  list of construction-time props.
+
+### Patch Changes
+
+- Updated dependencies [8df7789]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [754d7f4]
+- Updated dependencies [4ae874b]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+- Updated dependencies [30dde71]
+  - @fluxgantt/core@0.15.0
+
 ## 0.7.7
 
 ### Patch Changes

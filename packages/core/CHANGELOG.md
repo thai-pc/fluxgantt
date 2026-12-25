@@ -1,5 +1,41 @@
 # @fluxgantt/core
 
+## 0.15.0
+
+### Minor Changes
+
+- 4ae874b: Fix data loss and ordering problems in undo/redo, and a stale `computed()`.
+  
+  - Undoing `addTask` no longer also deletes tasks that already named the new id as their `parent`.
+  - Undoing a removal puts tasks and dependencies back in their original order instead of at the end.
+  - `computed()` keeps updating when its first read is `peek()`.
+  
+  Beta: `TaskStore.remove(id, only?)` accepts `only` to remove one task and leave its descendants.
+
+### Patch Changes
+
+- 8df7789: Two working-calendar fixes.
+  
+  - A far-off date (year 9999 or 100000) in a time zone with daylight saving no longer freezes the page. Measuring more than 20,000 weeks (about 380 years) across offset changes now throws the calendar's "max iteration guard" error; zones without offset changes are unaffected. The `task:resized` payload reports `Infinity` when the previous span cannot be measured.
+  - Overlapping `workingHours` windows (for example 09:00-13:00 and 12:00-17:00) now count the shared time once in durations, slack and the grid, matching how dates are added.
+- 30dde71: In Canvas mode, clicking a row now moves keyboard focus to it, so the arrow keys continue from the clicked row (as in SVG mode).
+- 30dde71: The Canvas renderer restores the host container's inline `height` and `overflow-y` when it is destroyed.
+- 30dde71: A paint error no longer escapes the call that triggered it. A mounted Canvas chart that outgrows the browser's `<canvas>` size limit (a far-future task, `zoomTo('day')`) now swaps to SVG and emits `renderer:selected` again, instead of throwing out of the mutation and freezing.
+- 30dde71: Canvas scroll, resize and focus repaints reuse the layout (time range, rows, grid columns, bars) instead of recomputing it every frame: about 100-170 ms down to 6 ms per frame at 2,100-10,000 tasks over 700 days.
+- 30dde71: The Canvas renderer warns about tasks that end before they start once per data change, not on every scroll frame.
+- 30dde71: A right or middle button press no longer starts a drag, and a mouse drag whose `pointerup` was lost (context menu, window switch) is cancelled instead of following the pointer.
+- 754d7f4: Fix JSON and CSV import/export problems.
+  
+  - `importCsv` no longer merges rows silently: a quote in the middle of an unquoted field is an ordinary character, and an unterminated quoted field or text after a closing quote is now rejected.
+  - `importCsv` and `importJson` accept a leading byte order mark, and `importCsv` ignores blank lines at the end.
+  - Importers accept the `rgb()`, `rgba()`, `hsl()` and `hsla()` colors the renderers paint, so an exported chart can be imported again.
+  - CSV export also guards a formula trigger that follows a line break inside a cell (or quotes after a `;` or line break). A multi-line note with a line starting with `-` or `+` now gets a `'` in front of that line.
+  - Exports leave out a non-finite `priority` or `duration`, which the importers reject.
+- 30dde71: `withResponsive()` now removes its injected stylesheet, listeners and `ResizeObserver` on `unmount()` and on a remount, not only on `destroy()`.
+- 30dde71: The chart no longer drops out of the Tab order when the focused row is collapsed away or removed: the roving tab stop moves to the nearest visible ancestor, or, for a removed row, to the row now at its position (the first row if focus was outside the chart).
+- 30dde71: `scrollToTask()` on a rolled-up summary now scrolls to the bar as painted (its children's span), not to the parent's own dates.
+- 30dde71: Shift+click selects the range from the anchor task itself, not from the row position it had when it was clicked (tasks added, removed or collapsed since then shifted the range).
+
 ## 0.14.0
 
 ### Minor Changes
