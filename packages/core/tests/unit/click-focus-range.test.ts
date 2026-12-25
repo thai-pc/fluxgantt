@@ -84,3 +84,25 @@ describe('Canvas click', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('Canvas focus visibility', () => {
+  it('a click focuses without the ring; the next key press shows it', () => {
+    let rings = 0;
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (t, p) => (p in t ? t[p] : p === 'strokeRect' ? () => rings++ : (): void => {}),
+    }) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctx);
+    const tasks = ['a', 'b'].map((n) => ({ ...input(n), createdAt: new Date(), updatedAt: new Date() })) as Task[];
+    const h = createCanvasRenderer(container, { tasks, dependencies: [] });
+    const row = (): HTMLElement => h.interactionRoot.querySelector<HTMLElement>('[data-task-id="b"]')!;
+
+    h.pointerEventTarget.dispatchEvent(new PointerEventPolyfill('pointerup', { bubbles: true }));
+    row().focus();
+    expect(document.activeElement).toBe(row());
+    expect(rings).toBe(0);
+
+    row().dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    expect(rings).toBeGreaterThan(0);
+    h.destroy();
+  });
+});

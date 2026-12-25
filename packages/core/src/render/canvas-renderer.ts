@@ -983,6 +983,19 @@ export function createCanvasRenderer(
   let isRendering = false;
   a11yLayer.addEventListener('focusin', handleFocusChange);
   a11yLayer.addEventListener('focusout', handleFocusChange);
+  // Focus a click put on a row keeps the frame and ring hidden until a key is pressed, as
+  // `:focus-visible` does for the SVG rows.
+  let pointerFocus = false;
+  const onCanvasPointerUp = (): void => {
+    pointerFocus = true;
+  };
+  const onKeyDown = (): void => {
+    if (!pointerFocus) return;
+    pointerFocus = false;
+    if (a11yLayer.contains(document.activeElement)) render();
+  };
+  canvas.addEventListener('pointerup', onCanvasPointerUp);
+  document.addEventListener('keydown', onKeyDown, true);
 
   // --- Scroll + resize wiring (fix #37, spec §4.5/§4.6) -----------------------------------
   // A single shared rAF-coalescing scheduler: any number of scroll/resize events arriving
@@ -1085,6 +1098,7 @@ export function createCanvasRenderer(
       releaseDateLabels();
       a11yLayer.removeEventListener('focusin', handleFocusChange);
       a11yLayer.removeEventListener('focusout', handleFocusChange);
+      document.removeEventListener('keydown', onKeyDown, true);
       container.removeEventListener('scroll', scheduleFrame);
       resizeObserver?.disconnect();
       if (pendingRenderRaf !== undefined) {
@@ -1714,7 +1728,8 @@ export function createCanvasRenderer(
     // the window boundary (e.g. one endpoint currently scrolled out of view); the canvas's own
     // bounded physical rect already clips anything painted outside it for free (no explicit
     // `ctx.clip()` call needed), so this stays cheap regardless of how many dependencies exist.
-    const focusRowY = hadFocusInside ? rows[focusedIndex]?.y : undefined;
+    const showFocus = hadFocusInside && !pointerFocus;
+    const focusRowY = showFocus ? rows[focusedIndex]?.y : undefined;
     ctx.save();
     try {
       // Clip to the row band BEFORE translating (clip is in the untransformed space): the
@@ -1741,7 +1756,7 @@ export function createCanvasRenderer(
       // Always the LAST paint step (spec §8.2) — drawn on top of everything else, so the ring
       // is never obscured by a bar, dependency arrow, or critical-path dash.
       const focusBar = focusedTaskId !== undefined ? barByTaskId.get(focusedTaskId) : undefined;
-      paintFocusRing(ctx, focusBar, hadFocusInside && !cellFocusCol, offsetX, 0, tokens);
+      paintFocusRing(ctx, focusBar, showFocus && !cellFocusCol, offsetX, 0, tokens);
       // Row focus frame (spec-focus-visible-offscreen.md): the whole row band, so focus stays visible
       // when the bar is scrolled away. The label-canvas copy below covers the pinned column.
       paintFocusRow(ctx, focusRowY, 0, totalWidth, rowHeight, tokens);
@@ -1773,7 +1788,8 @@ export function createCanvasRenderer(
         }
         // Before the divider, which stays last; the closing edge falls outside the bitmap (open at the divider side).
         paintFocusRow(labelCtx, focusRowY, 0, offsetX + tokens.taskFocusWidth, rowHeight, tokens);
-        if (cellFocusCol && focusRowY !== undefined) grid?.paintCell(labelCtx, focusRowY, rowHeight, cellFocusCol - 1, tokens);
+        const cellY = cellFocusCol ? rows[focusedIndex]?.y : undefined;
+        if (cellY !== undefined) grid?.paintCell(labelCtx, cellY, rowHeight, cellFocusCol - 1, tokens);
       } finally {
         labelCtx.restore();
       }
