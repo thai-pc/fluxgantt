@@ -226,7 +226,8 @@ function createController(handle: DragSurface): PointerDragController {
     // B3: ignore a second concurrent pointerdown (e.g. a 2nd finger on a touch screen)
     // while a gesture is already open, ACROSS ALL recognizers — overwriting `state` would
     // orphan the first gesture.
-    if (state) return;
+    // Primary button or contact only (a right/middle press opens a menu or autoscroll).
+    if (state || event.button) return;
     if (!(event.target instanceof Element)) return;
     // Not a drag on a task bar — return early, do NOT preventDefault/stopPropagation
     // (don't block future click/selection on grid/header/empty space).
@@ -283,8 +284,10 @@ function createController(handle: DragSurface): PointerDragController {
     if (!s || event.pointerId !== s.ctx.pointerId) return;
     // Defensive (B1): if the claimed group was detached (renderer removed/repainted
     // without going through the wrapped destroy), abort the gesture rather than keep
-    // mutating an orphaned node / holding window listeners.
-    if (!s.ctx.grp.isConnected) {
+    // mutating an orphaned node / holding window listeners. Same for a move with no button
+    // held: its `pointerup` was lost (context menu, alert, window switch).
+    // (Mouse only: touch and pen end a gesture with `pointercancel`.)
+    if (!s.ctx.grp.isConnected || (event.pointerType === 'mouse' && !event.buttons)) {
       cancelActiveGesture();
       return;
     }

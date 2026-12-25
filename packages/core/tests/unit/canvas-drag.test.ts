@@ -164,7 +164,8 @@ function ptr(type: string, x: number, y: number, init: { id?: number; pointerTyp
   return e;
 }
 const down = (s: Setup, x: number, y: number, init?: Parameters<typeof ptr>[3]): void => void s.canvas.dispatchEvent(ptr('pointerdown', x, y, init));
-const move = (x: number, y: number, init?: Parameters<typeof ptr>[3]): void => void window.dispatchEvent(ptr('pointermove', x, y, init));
+// A move during a drag has the button held, as in a browser.
+const move = (x: number, y: number, init?: Parameters<typeof ptr>[3]): void => void window.dispatchEvent(ptr('pointermove', x, y, { buttons: 1, ...init }));
 const up = (x: number, y: number, init?: Parameters<typeof ptr>[3]): void => void window.dispatchEvent(ptr('pointerup', x, y, init));
 const hover = (s: Setup, x: number, y: number, init?: Parameters<typeof ptr>[3]): void => {
   s.canvas.dispatchEvent(ptr('pointermove', x, y, init));
