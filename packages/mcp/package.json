@@ -4,6 +4,26 @@
   "private": true,
   "description": "MCP server exposing the headless FluxGantt engine as tools (stdio).",
   "license": "MIT",
+  "keywords": [
+    "gantt",
+    "critical-path",
+    "project-management",
+    "scheduling",
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "ai"
+  ],
+  "homepage": "https://github.com/thai-pc/fluxgantt/tree/master/packages/mcp#readme",
+  "bugs": {
+    "url": "https://github.com/thai-pc/fluxgantt/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thai-pc/fluxgantt.git",
+    "directory": "packages/mcp"
+  },
+  "author": "Dong Thai (https://github.com/thai-pc)",
   "type": "module",
   "bin": {
     "fluxgantt-mcp": "./dist/cli.js"
@@ -12,6 +32,12 @@
     "LICENSE",
     "dist"
   ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "tsup && vitest run",

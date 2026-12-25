@@ -98,6 +98,11 @@ is a function, not a prototype method:
 | `@fluxgantt/core/grid` | `withGrid()` — pinned columns and grid CSV export (beta) |
 | `@fluxgantt/core/grid-editing` | `withGridEditing()` — inline cell editors (beta) |
 
+`importJson` and `importCsv` treat their input as untrusted and reject, by default, a task name over
+500 characters or a parent chain over 100 deep. The chart itself has no such limits, so to re-import
+an export of your own that exceeds them, pass higher ones:
+`importJson(json, { limits: { maxNameLength: 1000, maxHierarchyDepth: 200 } })`.
+
 ## Built in, no extra import
 
 The base instance — `createGantt()` alone, before any mixin — already carries these. Each is
