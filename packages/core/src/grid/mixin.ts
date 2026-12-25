@@ -184,6 +184,20 @@ export function withGrid<T extends GanttInstance>(
     view = viewOf(all, collapsed ? all.slice(0, 1) : all);
   };
 
+  /** Swaps the columns and repaints; a repaint that throws leaves the old columns in place. */
+  const commit = (next: typeof all): void => {
+    const prev = all;
+    all = next;
+    rebuild();
+    try {
+      apply();
+    } catch (e) {
+      all = prev;
+      rebuild();
+      throw e;
+    }
+  };
+
   instance.on('renderer:selected', () => {
     const handle = internal.mountOf()?.handle; // a listener before this one may have unmounted
     if (!handle) return;
@@ -231,7 +245,13 @@ export function withGrid<T extends GanttInstance>(
           if (next !== collapsed) {
             collapsed = next;
             rebuild();
-            apply();
+            try {
+              apply();
+            } catch (e) {
+              collapsed = !next; // too wide for the Canvas: keep what is painted
+              rebuild();
+              console.warn('@fluxgantt/core: withGrid could not show all its columns.', e);
+            }
           }
         });
       });
@@ -247,9 +267,7 @@ export function withGrid<T extends GanttInstance>(
     getGridColumns: () => all.map(publicColumn),
     setGridColumns(columns: readonly GridColumnInput[]): void {
       internal.alive('setGridColumns');
-      all = resolveColumns(columns); // throws before anything changes
-      rebuild();
-      apply();
+      commit(resolveColumns(columns)); // a throw changes nothing
     },
     resizeGridColumn(id: string, width: number): boolean {
       internal.alive('resizeGridColumn');
@@ -258,9 +276,12 @@ export function withGrid<T extends GanttInstance>(
       if (!resizable || !c || !Number.isFinite(width)) return false;
       const next = Math.min(c.maxWidth, Math.max(c.minWidth, Math.round(width)));
       if (next === c.width) return false;
-      all = all.map((x, j) => (j === i ? { ...x, width: next } : x));
-      rebuild();
-      apply(); // the one repaint
+      try {
+        commit(all.map((x, j) => (j === i ? { ...x, width: next } : x))); // the one repaint
+      } catch (e) {
+        if ((e as Error).name !== 'CanvasDimensionExceededError') throw e;
+        return false; // the chart would not fit a <canvas>: refused like any other no-op
+      }
       internal.emit('column:resized', {
         columnId: id,
         width: next,

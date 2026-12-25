@@ -142,7 +142,9 @@ export interface IoCapability {
  * and `withRender(withIo(g))` have the identical type.
  */
 export function withIo<T extends GanttInstance>(instance: T): T & IoCapability {
-  const internal = getInternal(instance);
+  // A wrapper's handle that is a copy of the methods (Vue's template ref) carries the real chart on
+  // `instance`. Only here: this mixin adds methods and patches none, so adding them to the copy is safe.
+  const internal = getInternal((instance as { instance?: object }).instance ?? instance);
 
   const io: IoCapability = {
     exportJson(options?: ExportJsonOptions): ExportBundle {

@@ -87,7 +87,7 @@ Every config prop (`tasks`, `dependencies`, `calendar`, `viewMode`, `density`, `
 source of truth afterward — there is no prop→store diffing. Mutate through the instance, which
 `useFluxGantt()` exposes as a ref.
 
-The `<FluxGantt>` template ref has every chart method. To compose a core mixin, pass
+The `<FluxGantt>` template ref has every chart method, and `withIo(ref)` works on it. To compose any other core mixin, pass
 `ref.instance`, the real `GanttInstance`, not the ref itself (the ref is a copy of the bound methods):
 
 ```ts

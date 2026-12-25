@@ -453,3 +453,26 @@ describe('keyboard cell navigation on Canvas (G4)', () => {
     );
   }, 60_000);
 });
+
+describe('a width the Canvas cannot hold', () => {
+  const columns: GridColumnInput[] = [{ id: 'name', width: 220, maxWidth: 100_000 }];
+
+  it('resizeGridColumn refuses it and keeps the painted width', async () => {
+    const { g, handle } = await mountCanvas({ columns });
+    const seen: unknown[] = [];
+    g.on('column:resized', (p) => seen.push(p));
+    expect(g.resizeGridColumn('name', 90_000)).toBe(false);
+    expect(widthOf(g, 'name')).toBe(220);
+    expect(handle.getLabelColumnWidth()).toBe(220);
+    expect(seen).toHaveLength(0);
+    expect(g.resizeGridColumn('name', 260)).toBe(true);
+    expect(handle.getLabelColumnWidth()).toBe(260);
+  });
+
+  it('setGridColumns throws and keeps the old columns', async () => {
+    const { g, handle } = await mountCanvas({ columns });
+    expect(() => g.setGridColumns([{ id: 'name', width: 90_000, maxWidth: 100_000 }])).toThrow(/canvas width/);
+    expect(widthOf(g, 'name')).toBe(220);
+    expect(handle.getLabelColumnWidth()).toBe(220);
+  });
+});
