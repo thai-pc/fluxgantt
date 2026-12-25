@@ -86,7 +86,9 @@ function walk(start: DateInput, signed: number, cal: WorkingCalendar, zeroDir: 1
       continue;
     }
     const windows = isWorkingPlainDate(day, cal, holidays) ? windowsFor(day, cal, api) : [];
-    const w = (dir > 0 ? windows : windows.reverse()).find(
+    // Backwards, latest END first: by start, a window nested in another would hide the outer one's tail.
+    if (dir < 0) windows.sort((a, b) => api.ZonedDateTime.compare(b.end, a.end));
+    const w = windows.find(
       (win) => dir * api.ZonedDateTime.compare(cur, dir > 0 ? win.end : win.start) < 0,
     );
     atEdge = !w;
@@ -168,6 +170,8 @@ export function workingHoursMeter(
 
 const MAX_METER_DAYS = 20_000; // ~55 years
 const MAX_SKIP_WEEKS = 100_000; // ~1900 years: past this the input is broken, not a plan
+// ~380 years. Only for zones whose offset changes inside the block: each change is a separate lookup.
+const MAX_DST_WEEKS = 20_000;
 
 const WEEKDAYS: readonly WeekdayCode[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -245,7 +249,7 @@ export function dayAt(day: PlainDate, tz: string, time: string, api: T): ZDT {
   return day.toZonedDateTime({ timeZone: tz, plainTime: api.PlainTime.from(time) });
 }
 
-/** Working ns on `day` up to instant `now` (epoch ns): each window clipped at `now`. */
+/** Working ns on `day` up to instant `now` (epoch ns); 0 on a non-working day. */
 export function workingNsUpTo(
   day: PlainDate,
   now: bigint,
@@ -253,11 +257,21 @@ export function workingNsUpTo(
   holidays: Set<string>,
   api: T,
 ): bigint {
+  return isWorkingPlainDate(day, cal, holidays) ? unionNs(day, cal, api, now) : 0n;
+}
+
+/** Real ns covered by `day`'s windows (clipped at `now`), overlaps counted once. */
+function unionNs(day: PlainDate, cal: WorkingCalendar, api: T, now?: bigint): bigint {
   let ns = 0n;
-  if (isWorkingPlainDate(day, cal, holidays)) {
-    for (const w of windowsFor(day, cal, api)) {
-      const end = now < w.end.epochNanoseconds ? now : w.end.epochNanoseconds;
-      if (end > w.start.epochNanoseconds) ns += end - w.start.epochNanoseconds;
+  let done: bigint | undefined;
+  for (const w of windowsFor(day, cal, api)) {
+    let end = w.end.epochNanoseconds;
+    if (now !== undefined && now < end) end = now;
+    let from = w.start.epochNanoseconds;
+    if (done !== undefined && done > from) from = done;
+    if (end > from) {
+      ns += end - from;
+      done = end;
     }
   }
   return ns;
@@ -346,24 +360,8 @@ export function differenceInWorkingHoursFast(
   return cmp < 0 ? hours : -hours;
 }
 
-/** Working ns of one day's windows, overlaps counted once (as the walk in `walk` consumes them). */
-function unionNs(day: PlainDate, cal: WorkingCalendar, api: T): bigint {
-  let ns = 0n;
-  let done: bigint | undefined;
-  for (const w of windowsFor(day, cal, api)) {
-    const end = w.end.epochNanoseconds;
-    let from = w.start.epochNanoseconds;
-    if (done !== undefined && done > from) from = done;
-    if (end > from) {
-      ns += end - from;
-      done = end;
-    }
-  }
-  return ns;
-}
-
 /** Nominal (wall-clock) working nanoseconds of one working day, ignoring any offset change. */
-function nominalDayNs(cal: WorkingCalendar, api: T): bigint {
+export function nominalDayNs(cal: WorkingCalendar, api: T): bigint {
   return unionNs(api.PlainDate.from('2000-01-03'), { ...cal, timezone: 'UTC' }, api);
 }
 
@@ -405,6 +403,7 @@ function wholeWeeksNs(
   for (;;) {
     const tr = z.getTimeZoneTransition('next');
     if (tr === null || api.ZonedDateTime.compare(tr, endZdt) >= 0) break;
+    if (weeks > MAX_DST_WEEKS) assertProgress(Infinity); // before visiting thousands of them
     z = tr;
     const before = tr.subtract({ nanoseconds: 1 }).withTimeZone(cal.timezone).toPlainDate();
     for (const d of [before, tr.toPlainDate()]) {

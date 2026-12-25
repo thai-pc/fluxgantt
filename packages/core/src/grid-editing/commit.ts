@@ -150,7 +150,10 @@ function plan(env: PlanEnv, task: Task, col: Column, text: string, current: stri
       const s = snap(api.PlainDate.from(p.ok), cal, -1);
       if (!s) return fail('rejected');
       const ws = windowsFor(s.day, cal, api);
-      const end = ws.length ? ws[ws.length - 1]!.end : dayAt(s.day, cal.timezone, '23:59:59.999999999', api);
+      // The latest end, not the last window's: one window may sit inside another.
+      const end = ws.length
+        ? ws.map((w) => w.end).sort(api.ZonedDateTime.compare).at(-1)!
+        : dayAt(s.day, cal.timezone, '23:59:59.999999999', api);
       const start = normalizeDate(task.start, cal.timezone);
       if (end.epochNanoseconds <= start.epochNanoseconds) return fail('end-before-start');
       const hours = differenceInWorkingHours(start, end, cal);
