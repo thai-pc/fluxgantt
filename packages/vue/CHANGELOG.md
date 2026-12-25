@@ -1,5 +1,12 @@
 # @fluxgantt/vue
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [94a69a1]
+  - @fluxgantt/core@0.15.1
+
 ## 0.8.0
 
 ### Minor Changes
