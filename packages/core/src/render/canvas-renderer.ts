@@ -831,6 +831,7 @@ export function createCanvasRenderer(
   // `container.scrollTop` exactly as the user/host left it. A `Symbol` sentinel (not `undefined`)
   // distinguishes "never rendered yet" from "rendered once with a resolved focus of `undefined`"
   // (only reachable when `rows` is empty) — both must still trigger the very first auto-scroll.
+  let warnedTasks: readonly Task[] | undefined; // the list the end-before-start warning was about
   const NEVER_RENDERED = Symbol('canvas-renderer:never-rendered');
   let lastFocusedTaskId: TaskId | undefined | typeof NEVER_RENDERED = NEVER_RENDERED;
   let seenRows: readonly RowLayout[] = []; // rows of the last paint that showed the focus id
@@ -1415,9 +1416,9 @@ export function createCanvasRenderer(
         clampedCount++;
       }
     }
-    if (clampedCount > 0) {
-      // Single summary warning per render — parity/debuggability with svg-renderer.ts's
-      // identical guard, cheap to keep consistent.
+    // Once per task list: a scroll frame repaints the same data.
+    if (clampedCount > 0 && warnedTasks !== state.input.tasks) {
+      warnedTasks = state.input.tasks;
       console.warn(
         `@fluxgantt/core canvas-renderer: ${clampedCount} task(s) have end before start — bar width clamped to 0.`,
       );
