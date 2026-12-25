@@ -41,6 +41,10 @@ the repo is ever recreated:
       (new configurations allow only staged publishing, and expire if nothing publishes within two
       days). There is no npm token. Renaming `release.yml` breaks publishing until npmjs.com is
       updated; a new package needs one manual first publish before it can have a publisher.
+- [ ] **`@fluxgantt/mcp` trusted publisher** (first published by hand, 0.1.0, 2026-12-26). Add it
+      right before the next release, not earlier (it expires after two unused days): `thai-pc/fluxgantt`,
+      `release.yml`, environment `npm`, allow `npm publish`. A core release bumps `mcp` too, so the
+      publish job fails on `mcp` without it.
 - [x] **Settings → Actions → General → "Workflows can create and approve pull requests"**, or
       `changesets/action` cannot open the version PR. Set via
       `gh api -X PUT repos/thai-pc/fluxgantt/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`

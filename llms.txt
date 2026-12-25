@@ -95,4 +95,4 @@ Resource leveling, baselines, constraint scheduling, MS Project XML and PDF expo
 - [Stability policy](https://github.com/thai-pc/fluxgantt/blob/master/STABILITY.md): what may change between versions
 - [Public API reports](https://github.com/thai-pc/fluxgantt/tree/master/packages/core/etc): every exported name and signature
 - [Examples](https://github.com/thai-pc/fluxgantt/tree/master/examples): vanilla, React, Vue
-- [MCP server](https://github.com/thai-pc/fluxgantt/tree/master/packages/mcp): the engine as MCP tools (run from source, not published to npm)
+- [MCP server](https://github.com/thai-pc/fluxgantt/tree/master/packages/mcp): the engine as MCP tools (`npx -y @fluxgantt/mcp`)
