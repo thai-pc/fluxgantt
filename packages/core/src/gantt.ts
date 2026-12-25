@@ -1508,7 +1508,7 @@ class Gantt implements GanttInstance {
           this.#taskStore.restore(op.task);
           this.#emit('task:added', op.task, meta);
         } else {
-          this.#taskStore.remove(op.task.id);
+          this.#taskStore.remove(op.task.id, true);
           this.#emit('task:removed', op.task.id, meta);
         }
         break;

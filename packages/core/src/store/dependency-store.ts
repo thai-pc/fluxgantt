@@ -1,6 +1,7 @@
 // DependencyStore — links between tasks (spec §5.1 State Layer, §7.3 Dependency Operations).
 // Headless, reactive via signals. Prevents cycles at link time (CPM requires a DAG, §13.1/§20).
 import { signal, type ReadonlySignal } from '../signals.js';
+import { inOrder } from './in-order.js';
 import {
   toDependencyId,
   type Dependency,
@@ -44,15 +45,14 @@ export class DependencyStore {
   // from -> to -> dependency, and to -> from -> dependency. At most one dependency per pair.
   readonly #out = new Map<TaskId, Map<TaskId, Dependency>>();
   readonly #in = new Map<TaskId, Map<TaskId, Dependency>>();
-  // Insertion counter per dependency, so of() keeps global insertion order.
-  readonly #seq = new Map<DependencyId, number>();
+  // Insertion position, which reads sort by. Keyed by the object, so that restoring a removed
+  // dependency puts it back where it was.
+  readonly #seq = new WeakMap<Dependency, number>();
   #n = 0;
   readonly #rev = signal(0);
 
   constructor(initial?: readonly Dependency[]) {
-    if (initial) {
-      for (const d of initial) this.#put({ ...d });
-    }
+    for (const d of initial ?? []) this.#put({ ...d });
   }
 
   /** Revision signal — read `.value` inside an effect/computed to track changes. */
@@ -154,7 +154,7 @@ export class DependencyStore {
       for (const d of made) this.#drop(d);
       throw e;
     }
-    if (made.length > 0) this.#bump();
+    if (made.length) this.#bump();
     return made;
   }
 
@@ -206,15 +206,14 @@ export class DependencyStore {
   removeForTask(taskId: TaskId): void {
     const touching = this.#touching(taskId);
     for (const d of touching) this.#drop(d);
-    if (touching.size > 0) this.#bump();
+    if (touching.size) this.#bump();
   }
 
   clear(): void {
-    if (this.#deps.size === 0) return;
+    if (!this.#deps.size) return;
     this.#deps.clear();
     this.#out.clear();
     this.#in.clear();
-    this.#seq.clear();
     this.#bump();
   }
 
@@ -232,25 +231,25 @@ export class DependencyStore {
 
   all(): Dependency[] {
     this.#track();
-    return [...this.#deps.values()];
+    return inOrder(this.#seq, this.#deps.values());
   }
 
   /** Every link touching a task (incoming or outgoing). */
   of(taskId: TaskId): Dependency[] {
     this.#track();
-    return [...this.#touching(taskId)].sort((a, b) => this.#seq.get(a.id)! - this.#seq.get(b.id)!);
+    return inOrder(this.#seq, this.#touching(taskId));
   }
 
   /** Links into a task (the task is `to`) — i.e. the task's predecessors. */
   predecessors(taskId: TaskId): Dependency[] {
     this.#track();
-    return [...(this.#in.get(taskId)?.values() ?? [])];
+    return inOrder(this.#seq, this.#in.get(taskId)?.values());
   }
 
   /** Links out of a task (the task is `from`) — i.e. the task's successors. */
   successors(taskId: TaskId): Dependency[] {
     this.#track();
-    return [...(this.#out.get(taskId)?.values() ?? [])];
+    return inOrder(this.#seq, this.#out.get(taskId)?.values());
   }
 
   linkExists(from: TaskId, to: TaskId): boolean {
@@ -296,9 +295,8 @@ export class DependencyStore {
   /** Insert or replace a dependency, keeping the pair indices and insertion order in step. */
   #put(dep: Dependency): void {
     const prev = this.#deps.get(dep.id);
-    if (prev) {
-      if (prev.from !== dep.from || prev.to !== dep.to) this.#unindex(prev);
-    } else this.#seq.set(dep.id, this.#n++);
+    if (prev && (prev.from !== dep.from || prev.to !== dep.to)) this.#unindex(prev);
+    this.#seq.set(dep, this.#seq.get(prev ?? dep) ?? this.#n++);
     this.#deps.set(dep.id, dep);
     this.#edge(this.#out, dep.from, dep.to, dep);
     this.#edge(this.#in, dep.to, dep.from, dep);
@@ -306,7 +304,6 @@ export class DependencyStore {
 
   #drop(dep: Dependency): void {
     this.#deps.delete(dep.id);
-    this.#seq.delete(dep.id);
     this.#unindex(dep);
   }
 
