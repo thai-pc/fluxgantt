@@ -319,3 +319,93 @@ describe('hidden characters', () => {
     expect(() => add(session, { name: 'x\u202E', start: '2026-01-12', duration: 1 })).toThrow(/invisible/);
   });
 });
+
+describe('CPU bound: non-working runs', () => {
+  // `count` days off starting at 2026-01-06, a working day after every `off` of them.
+  const holidays = (count: number, off = count) =>
+    Array.from({ length: count }, (_, i) =>
+      new Date(Date.UTC(2026, 0, 6 + i + Math.floor(i / off))).toISOString().slice(0, 10),
+    );
+  const everyDay = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const many = (n: number, duration: number) =>
+    plan(Array.from({ length: n }, (_, i) => task(`t${i}`, { duration })));
+  const offCalendar = (list: string[]) => ({ calendar: { workingDays: everyDay, holidays: list } });
+
+  it.each([
+    ['one long run', holidays(2_000), 8],
+    ['repeated runs', holidays(2_000, 30), 80],
+  ])('charges holidays to every walk: %s', (_, list, hours) => {
+    expect(() => load(new PlanSession(), many(160, hours), offCalendar(list))).toThrow(
+      /too expensive/,
+    );
+  });
+
+  it('still accepts a small plan over a long run', () => {
+    const session = new PlanSession();
+    load(session, many(3, 8), offCalendar(holidays(2_000)));
+    expect(session.criticalPath(page).criticalTaskIds).toHaveLength(3);
+  });
+
+  it('accepts a large plan with ordinary holidays', () => {
+    const list = [2026, 2027].flatMap((y) =>
+      ['01-01', '04-30', '05-01', '09-02', '12-25'].map((d) => `${y}-${d}`),
+    );
+    expect(
+      load(new PlanSession(), many(2_000, 40), { calendar: { holidays: list } }).taskCount,
+    ).toBe(2_000);
+  });
+
+  it('rejects an edit that would pass the bound, and changes nothing', () => {
+    const session = new PlanSession();
+    load(session, many(3, 0), offCalendar(holidays(2_000)));
+    for (let i = 0; i < 20; i++) {
+      try {
+        add(session, { id: `n${i}`, name: 'n', start: '2026-01-05', duration: 1 });
+      } catch (error) {
+        expect((error as Error).message).toMatch(/too expensive/);
+        expect(session.get(page).total).toBe(3 + i);
+        return;
+      }
+    }
+    throw new Error('no edit was rejected');
+  });
+});
+
+describe('start, end and duration', () => {
+  const base = { id: 'n', name: 'N', start: '2026-01-05T09:00' };
+
+  it.each([
+    ['end before start', { end: '2026-01-02T17:00' }, /end is before start/],
+    ['end before start with duration', { end: '2026-01-02', duration: 8 }, /end is before start/],
+    ['contradiction', { end: '2026-01-05T17:00', duration: 40 }, /contradicts/],
+  ])('add_task and update_task reject %s', (_, fields, message) => {
+    const session = loaded();
+    expect(() => add(session, { ...base, ...fields })).toThrow(message);
+    expect(() => update(session, { id: 'design', start: base.start, ...fields })).toThrow(message);
+    expect(session.get(page).total).toBe(3);
+    expect(session.undo().undone).toBe(false);
+  });
+
+  it('accepts end and duration that agree', () => {
+    const session = loaded();
+    const fields = { end: '2026-01-06T17:00', duration: 16 };
+    expect(add(session, { ...base, ...fields }).duration).toBe(16);
+    expect(update(session, { id: 'design', ...fields }).duration).toBe(16);
+  });
+});
+
+describe('hidden characters', () => {
+  it.each([0xad, 0x61c, 0x180e, 0x206a, 0xfff9, 0xfffb, 0xe0001, 0xe0100, 0xe01ef])(
+    'rejects U+%s in a name and in loaded data',
+    (code) => {
+      const name = `a${String.fromCodePoint(code)}b`;
+      expect(() => add(loaded(), { name, start: '2026-01-05', duration: 1 })).toThrow(/invisible/);
+      expect(() => load(new PlanSession(), plan([task('a', { name })]))).toThrow(/invisible/);
+    },
+  );
+
+  it('keeps the emoji presentation selector and joiner', () => {
+    const name = '\u2764\ufe0f\u200d\u{1f525}';
+    expect(add(loaded(), { name, start: '2026-01-05', duration: 1 }).name).toBe(name);
+  });
+});

@@ -21,11 +21,12 @@ const date = z
   .describe(
     'ISO date or date-time. Without offset it is wall-clock time in the calendar time zone; a date alone means 00:00, so an end date is exclusive.',
   );
-// Control, bidirectional-override, invisible and tag characters. Tab, line feed, carriage return
-// and the joiners (U+200C/D, needed by emoji and several scripts) stay allowed.
+// Control, bidirectional-override, invisible, tag and supplementary variation-selector characters
+// (the last two can carry hidden ASCII). Tab, line feed, carriage return, the joiners (U+200C/D,
+// needed by emoji and several scripts) and the variation selectors U+FE00-FE0F stay allowed.
 export const HIDDEN_CHARS =
   // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/u;
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e0fff}]/u;
 /** Ids additionally take no tab or line break. */
 // eslint-disable-next-line no-control-regex
 export const ID_PATTERN = /^[^\u0009\u000a\u000d]+$/;
@@ -100,7 +101,9 @@ export const addTaskSchema = z.strictObject({
   id: id.optional().describe('generated when omitted'),
   name,
   start: date,
-  end: date.optional().describe('give end or duration (a milestone needs neither)'),
+  end: date
+    .optional()
+    .describe('give end or duration (a milestone needs neither); if both, they must agree'),
   duration: duration.optional(),
   progress: progress.default(0),
   type: kind.default('task'),
