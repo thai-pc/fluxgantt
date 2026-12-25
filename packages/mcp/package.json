@@ -1,7 +1,6 @@
 {
   "name": "@fluxgantt/mcp",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "MCP server exposing the headless FluxGantt engine as tools (stdio).",
   "license": "MIT",
   "keywords": [
@@ -29,12 +28,10 @@
     "fluxgantt-mcp": "./dist/cli.js"
   },
   "files": [
+    "CHANGELOG.md",
     "LICENSE",
     "dist"
   ],
-  "engines": {
-    "node": ">=22.19.0"
-  },
   "publishConfig": {
     "access": "public"
   },

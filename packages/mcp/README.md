@@ -2,27 +2,21 @@
 
 An MIT [Model Context Protocol](https://modelcontextprotocol.io) server over the headless FluxGantt
 engine, so an AI assistant can load a project plan, edit it, compute the critical path and find
-schedule conflicts. Transport: stdio. **Private package: not published to npm.**
+schedule conflicts. Transport: stdio.
 
 ## Run it
 
-```bash
-pnpm install
-pnpm build            # builds @fluxgantt/core, then this package
-node packages/mcp/dist/cli.js
-```
-
-Register it in an MCP client, with the absolute path of your clone:
+Register it in an MCP client:
 
 ```json
 {
   "mcpServers": {
-    "fluxgantt": { "command": "node", "args": ["/path/to/fluxgantt/packages/mcp/dist/cli.js"] }
+    "fluxgantt": { "command": "npx", "args": ["-y", "@fluxgantt/mcp"] }
   }
 }
 ```
 
-Node >= 22.19. Where Temporal is not native, the server loads `@js-temporal/polyfill` itself.
+Node 22 or newer. Where Temporal is not native, the server loads `@js-temporal/polyfill` itself.
 
 ## Tools
 
