@@ -265,9 +265,16 @@ node tooling/scripts/build-stackblitz-examples.mjs --out /tmp/fg-sb/registry --c
 **One-time manual gate after the first generated release.** The automated checks prove the
 copies install and build with Node, not that StackBlitz's WebContainers run them. Whether Vite 8
 (Rolldown and lightningcss, native addons with wasm fallbacks) boots there is **unverified**. Open
-each link once (the Angular one has not been checked yet: Angular 22 needs Node >= 22.22.3 inside WebContainers) in **Chrome, Firefox and Safari** and confirm the chart renders and a
+each link once in **Chrome, Firefox and Safari** and confirm the chart renders and a
 drag works; record the result here. Safari matters most: it has no native Temporal, so it is the
 browser that proves the examples' `src/temporal.ts` polyfill bootstrap works.
+
+Result for the Svelte and Angular examples (2026-12-26, checked by hand by the maintainer; branch
+stamp svelte 0.1.1 / angular 0.1.1):
+
+- Chrome: [x] Svelte · [x] Angular
+- Firefox: [ ] Svelte · [ ] Angular
+- Safari: [ ] Svelte · [ ] Angular
 
 Result for the 0.3.0 release (2026-10-16, automated via Playwright 1.63; Vite 8.3.4 booted, so no
 Vite 7 pin is needed; the drag was not exercised):
