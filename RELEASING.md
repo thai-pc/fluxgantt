@@ -274,8 +274,10 @@ stamp svelte 0.1.1 / angular 0.1.1):
 
 - Chrome: [x] Svelte (renders, drag works) · [x] Angular (renders, only with the `lru-cache` pin
   below)
-- Firefox: [ ] Svelte · [ ] Angular
-- Safari: [ ] Svelte · [ ] Angular
+- Firefox: [x] Svelte · [x] Angular (renders, drag works; headless Firefox 162 driven over WebDriver
+  BiDi, not Playwright's build)
+- Safari: [ ] Svelte · [ ] Angular (Playwright 1.63 WebKit renders and drags both, but it is not
+  Safari and has native Temporal, so it does not prove the polyfill bootstrap)
 
 Without a pin, Angular's `ng serve` fails in WebContainers with `TypeError: Cannot write private
 member #e` (`lru-cache` >= 11.6.1 via `hosted-git-info`, stackblitz/webcontainer-core#2198). The
