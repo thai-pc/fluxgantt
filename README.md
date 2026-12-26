@@ -25,6 +25,8 @@ above 2000 tasks), and does all date/time math with the Temporal API.
 > change an exported type or an event name; a patch never does, and symbols tagged `@beta` may
 > change in any minor. See the [stability policy](https://github.com/thai-pc/fluxgantt/blob/master/STABILITY.md) and `CHANGELOG.md` in each package.
 
+![Dragging a task in FluxGantt pushes its successors along with it, in auto scheduling mode](docs/launch/assets/dependency-cascade.gif)
+
 ## Install
 
 ```bash
