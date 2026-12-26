@@ -4,5 +4,10 @@
   "lib": {
     "entryFile": "src/public-api.ts"
   },
-  "allowedNonPeerDependencies": ["@fluxgantt/core"]
+  "allowedNonPeerDependencies": [
+    "@fluxgantt/core"
+  ],
+  "assets": [
+    "CHANGELOG.md"
+  ]
 }

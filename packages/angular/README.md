@@ -4,8 +4,6 @@ The Angular wrapper for [FluxGantt](https://github.com/thai-pc/fluxgantt): stand
 components and `injectFluxGantt` functions over the headless
 [`@fluxgantt/core`](https://www.npmjs.com/package/@fluxgantt/core) engine. MIT.
 
-> Not published to npm yet (`private` in the repository).
-
 ## Requirements
 
 - Angular `^22` (signal inputs and outputs; zoneless or zone.js).

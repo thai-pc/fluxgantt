@@ -32,7 +32,9 @@ try {
       const svelte = tgz.startsWith('fluxgantt-svelte-')
         ? ['--ignore-rules', 'cjs-resolves-to-esm', 'internal-resolution-error']
         : [];
-      execFileSync('pnpm', ['exec', 'attw', join(out, tgz), '--profile', 'node16', ...svelte], { cwd: repoRoot, stdio: 'inherit' });
+      // Angular packages (ng-packagr) are ESM only by design.
+      const angular = tgz.startsWith('fluxgantt-angular-') ? ['--ignore-rules', 'cjs-resolves-to-esm'] : [];
+      execFileSync('pnpm', ['exec', 'attw', join(out, tgz), '--profile', 'node16', ...svelte, ...angular], { cwd: repoRoot, stdio: 'inherit' });
     } catch {
       failed++;
     }

@@ -1,7 +1,6 @@
 {
   "name": "@fluxgantt/angular",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "FluxGantt Angular wrapper — standalone <fg-gantt> component + injectFluxGantt function.",
   "license": "MIT",
   "type": "module",
