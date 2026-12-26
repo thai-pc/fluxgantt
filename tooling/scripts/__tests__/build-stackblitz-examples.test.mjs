@@ -106,7 +106,7 @@ describe('generate() against the real repo (workspace mode)', () => {
       }
       assert.equal(gen.private, true);
       assert.equal(gen.packageManager, undefined, 'no packageManager field (corepack routing unverified)');
-      assert.equal(gen.overrides, undefined, 'overrides only exist in local-tarballs mode');
+      assert.deepEqual(gen.overrides, example.npmOverrides, 'only declared overrides outside local-tarballs mode');
       assert.deepEqual(gen.scripts, src.scripts);
     }
   });
@@ -196,6 +196,8 @@ describe('generate() in local-tarballs mode', () => {
     assert.deepEqual(react.overrides, { '@fluxgantt/core': coreSpec });
     const vue = await readJson(join(out, 'vue/package.json'));
     assert.deepEqual(vue.overrides, { '@fluxgantt/core': coreSpec });
+    const angular = await readJson(join(out, 'angular/package.json'));
+    assert.deepEqual(angular.overrides, { 'hosted-git-info': { 'lru-cache': '11.6.0' }, '@fluxgantt/core': coreSpec });
     assert.equal((await readJson(join(out, 'vanilla/package.json'))).overrides, undefined);
     assert.equal((await readJson(join(out, 'headless/package.json'))).overrides, undefined);
   });

@@ -128,6 +128,9 @@ export const MANIFEST = [
     dirs: ['src'],
     generated: {},
     tsconfig: null,
+    // lru-cache >= 11.6.1 crashes the Angular CLI inside StackBlitz's WebContainers ("Cannot write
+    // private member #e", stackblitz/webcontainer-core#2198). Remove once that issue is fixed.
+    npmOverrides: { 'hosted-git-info': { 'lru-cache': '11.6.0' } },
   },
   {
     dir: 'headless',
@@ -229,7 +232,7 @@ function rewriteDeps(deps, specs, label) {
   return out;
 }
 
-export function rewritePackageJson(source, specs, { label, mode, description }) {
+export function rewritePackageJson(source, specs, { label, mode, description, npmOverrides }) {
   const out = {};
   for (const key of PACKAGE_JSON_KEYS) {
     if (source[key] === undefined) continue;
@@ -244,6 +247,8 @@ export function rewritePackageJson(source, specs, { label, mode, description }) 
   if (devDeps && Object.keys(devDeps).length > 0) out.devDependencies = devDeps;
   else delete out.devDependencies;
 
+  if (npmOverrides) out.overrides = { ...npmOverrides };
+
   // In tarball mode the wrapper tarballs declare `@fluxgantt/core: x.y.z` (pnpm rewrote their
   // `workspace:*` at pack time), which npm would fetch from the REGISTRY. Force the transitive
   // core onto the local tarball too, or the check would test the PR's wrapper against released core.
@@ -251,7 +256,7 @@ export function rewritePackageJson(source, specs, { label, mode, description }) 
   if (mode.kind === 'local-tarballs') {
     const all = { ...out.dependencies, ...out.devDependencies };
     if (Object.keys(all).some((n) => n.startsWith('@fluxgantt/') && n !== '@fluxgantt/core')) {
-      out.overrides = { '@fluxgantt/core': specs.core };
+      out.overrides = { ...out.overrides, '@fluxgantt/core': specs.core };
     }
   }
 
@@ -652,7 +657,7 @@ async function emit({ options, log, sourceRoot, out, mode, sourceSha, versions, 
 
     const label = example.dir;
     const pkgSource = JSON.parse(await readFile(join(srcDir, 'package.json'), 'utf8'));
-    const pkg = rewritePackageJson(pkgSource, specs, { label, mode, description: example.description });
+    const pkg = rewritePackageJson(pkgSource, specs, { label, mode, description: example.description, npmOverrides: example.npmOverrides });
     await writeOut(join(outDir, 'package.json'), json(pkg));
 
     if (example.tsconfig) {

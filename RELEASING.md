@@ -272,9 +272,16 @@ browser that proves the examples' `src/temporal.ts` polyfill bootstrap works.
 Result for the Svelte and Angular examples (2026-12-26, checked by hand by the maintainer; branch
 stamp svelte 0.1.1 / angular 0.1.1):
 
-- Chrome: [x] Svelte · [x] Angular
+- Chrome: [x] Svelte (renders, drag works) · [x] Angular (renders, only with the `lru-cache` pin
+  below)
 - Firefox: [ ] Svelte · [ ] Angular
 - Safari: [ ] Svelte · [ ] Angular
+
+Without a pin, Angular's `ng serve` fails in WebContainers with `TypeError: Cannot write private
+member #e` (`lru-cache` >= 11.6.1 via `hosted-git-info`, stackblitz/webcontainer-core#2198). The
+generator adds an npm override for the Angular copy (`npmOverrides`); drop it once the issue is
+fixed. A generator-only change does not bump a version, so dispatch the workflow with `force` to
+regenerate the branch.
 
 Result for the 0.3.0 release (2026-10-16, automated via Playwright 1.63; Vite 8.3.4 booted, so no
 Vite 7 pin is needed; the drag was not exercised):
