@@ -27,9 +27,9 @@ launch pointing at an uninstallable package converts nothing.
 
 **Tagline** (60 characters max — this is the hard one):
 
-> The MIT Gantt library with a <!--sz:hello.1-->9.0<!--/sz--> KiB headless core — 50 chars
+> The MIT Gantt library with a <!--sz:hello.1-->9.1<!--/sz--> KiB headless core — 50 chars
 
-> TypeScript-first Gantt charts. MIT. <!--sz:hello.1-->9.0<!--/sz--> KiB headless core. — 58 chars
+> TypeScript-first Gantt charts. MIT. <!--sz:hello.1-->9.1<!--/sz--> KiB headless core. — 58 chars
 
 > Open-source Gantt charts for developers who count bytes — 55 chars
 
@@ -43,7 +43,7 @@ Recommend the first.
 
 ## Description (260 characters max)
 
-> An MIT-licensed Gantt chart library for TypeScript apps. The scheduling engine is headless — <!--sz:hello.1-->9.0<!--/sz--> KiB
+> An MIT-licensed Gantt chart library for TypeScript apps. The scheduling engine is headless — <!--sz:hello.1-->9.1<!--/sz--> KiB
 > gzip, runs in Node — and rendering, drag, theming and export are opt-in. FS/SS/FF/SF dependencies,
 > critical path, DST-correct dates. No per-seat license.
 
@@ -59,15 +59,15 @@ Post this yourself in the first minutes; it is the thing people actually read.
 >
 > I built FluxGantt because every time I needed a Gantt chart in a product, the options were: pay
 > $699–1,100 per developer for dhtmlx PRO or Bryntum (plus an OEM licence if you ship SaaS), pull in
-> a 226 KiB MIT edition that keeps the critical path behind the paywall, use something with no
+> a 336 KiB MIT edition that keeps the critical path behind the paywall, use something with no
 > TypeScript types and no critical path, or spend two months building one. None of
 > those felt like they should be the whole menu in 2026.
 >
 > The decision the whole library hangs on is that the **engine is headless**. `createGantt()` imports
 > no DOM API — it's the task store, the dependency graph, the working-calendar math and the
-> critical-path solver, and nothing else. That's <!--sz:hello.1-->9.0<!--/sz--> KiB gzip and it runs on your server. Rendering,
+> critical-path solver, and nothing else. That's <!--sz:hello.1-->9.1<!--/sz--> KiB gzip and it runs on your server. Rendering,
 > drag interactions, theming, touch adaptation and import/export are separate opt-in imports, so you
-> download what you compose. An editable chart is <!--sz:editable.1-->22.1<!--/sz--> KiB; io + render + interaction composed is <!--sz:kitchen.1-->27.0<!--/sz--> KiB. Those are
+> download what you compose. An editable chart is <!--sz:editable.1-->22.1<!--/sz--> KiB; io + render + interaction composed is <!--sz:kitchen.1-->26.9<!--/sz--> KiB. Those are
 > CI-enforced budgets, not aspirations, and they exclude the Temporal polyfill (~45.8 KiB gzip) that
 > runtimes without native Temporal (Node 22/24, older browsers) need.
 >
@@ -108,7 +108,7 @@ size it is actually shown at in the feed.
    populated project with visible hierarchy, dependency arrows and a dashed-red critical path. No
    browser chrome, no devtools.
 2. **The bundle-size table.** The comparison page's size table as a clean screenshot, or a rendered
-   bar chart of <!--sz:hello.1-->9.0<!--/sz--> / <!--sz:editable.1-->22.1<!--/sz--> / <!--sz:kitchen.1-->27.0<!--/sz--> KiB against 226 KiB (dhtmlx) and 14.9 KiB (Frappe). **Include the
+   bar chart of <!--sz:hello.1-->9.1<!--/sz--> / <!--sz:editable.1-->22.1<!--/sz--> / <!--sz:kitchen.1-->26.9<!--/sz--> KiB against 336 KiB (dhtmlx) and 15.9 KiB (Frappe). **Include the
    Frappe bar.** Omitting the one competitor that beats a FluxGantt row is the kind of thing a
    developer audience catches and punishes.
 3. **TypeScript DX.** An editor screenshot of the branded-ID compile error from the comparison page —
@@ -134,7 +134,7 @@ not on the roadmap (it was Wave 3) and does not exist; a GIF of it would be a fa
 
 ### Video — optional, 60–90 seconds — not produced (a silent [`demo-teaser.mp4`](./assets/demo-teaser.mp4) exists instead)
 
-Screen recording, voiceover, no music. Beat sheet: the problem (the price and the 226 KiB) → the
+Screen recording, voiceover, no music. Beat sheet: the problem (the price and the 336 KiB) → the
 headless snippet running in a terminal with no browser → `mount()` and the chart appears → one drag
 with the cascade → the CI size-budget check going green. End on the install command.
 
@@ -144,7 +144,7 @@ with the cascade → the CI size-budget check going green. End on the install co
 
 **"How is this different from Frappe Gantt?"** — Critical path, all four dependency types, working
 calendar, TypeScript types, React/Vue/Svelte/Angular wrappers, Canvas at scale. And say the other half: Frappe is
-smaller, 14.9 KiB against <!--sz:editable.1-->22.1<!--/sz--> KiB. Link the comparison page.
+smaller, 15.9 KiB against <!--sz:editable.1-->22.1<!--/sz--> KiB. Link the comparison page.
 
 **"Why should I trust a pre-1.0 library?"** — Point at CI: unit, e2e, visual-regression, a11y, mobile
 and performance suites plus enforced size budgets, all public.
@@ -155,5 +155,5 @@ and PDF branding — features that do not exist in the free tier today and so ca
 it.
 
 **"Does it do resource management?"** — Not yet; that's the Pro tier and it isn't built. If you need
-it today, dhtmlx Community ships MS Project I/O for free and Bryntum has the most complete resource
+it today, dhtmlx Community offers MS Project import and export for free through DHTMLX's online service and Bryntum has the most complete resource
 view. Say so.

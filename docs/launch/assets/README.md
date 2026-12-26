@@ -53,7 +53,7 @@ Files synced: `README.md` and `docs/launch/{product-hunt,show-hn}.md`. "- N char
 are re-counted. **The docs site is not synced any more**: it moved to its own repository, and its
 `sz` markers (`pages/index.mdx`, `pages/docs/{comparison,examples}.mdx`) are updated by hand at
 release (`RELEASING.md` → Docs site). The two competitor
-figures (dhtmlx 226.18, Frappe 14.89 KiB) are constants in the script, from
+figures (dhtmlx 336.06, Frappe 15.86 KiB) are constants in the script, from
 `tooling/scripts/measure-competitor-bundles.mjs`. **Not synced:** literals inside code blocks (the
 `// 7.50 KiB, no renderer` comment in the docs site's `comparison.mdx`) and the "254 characters" line under the
 Product Hunt description; re-check both by hand after a size change.
