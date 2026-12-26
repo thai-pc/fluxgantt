@@ -5,8 +5,6 @@ MIT-licensed Gantt chart library. Provides a `<FluxGantt>` component and a `crea
 attachment over the headless [`@fluxgantt/core`](https://www.npmjs.com/package/@fluxgantt/core)
 engine.
 
-> Not published to npm yet.
-
 - **Docs:** https://fluxgantt.thai-pc.com/docs/frameworks/svelte
 - **Repository:** https://github.com/thai-pc/fluxgantt
 

@@ -53,8 +53,8 @@ becomes an npm release.
 
 ## Changing the public API
 
-The exported surface of `@fluxgantt/core` (every entry point), `@fluxgantt/react` and
-`@fluxgantt/vue` is recorded in committed [API Extractor](https://api-extractor.com/) reports:
+The exported surface of `@fluxgantt/core` (every entry point), `@fluxgantt/react`,
+`@fluxgantt/vue` and `@fluxgantt/svelte` is recorded in committed [API Extractor](https://api-extractor.com/) reports:
 `packages/*/etc/*.api.md`, one per entry in each package's `exports` map. CI fails when a report is
 stale.
 
