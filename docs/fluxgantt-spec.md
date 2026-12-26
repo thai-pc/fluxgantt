@@ -1653,7 +1653,8 @@ fluxgantt/
 ├── examples/
 │   ├── react-vite-demo/
 │   ├── vue-nuxt-demo/
-│   ├── svelte-kit-demo/
+│   ├── svelte-vite-demo/
+│   ├── angular-demo/
 │   ├── plain-html-demo/
 │   ├── ms-project-import-demo/
 │   ├── resource-leveling-demo/

@@ -22,7 +22,7 @@ after(async () => {
   for (const d of tmpRoots) await rm(d, { recursive: true, force: true });
 });
 
-const V = (core, react = core, vue = core) => ({ core, react, vue });
+const V = (core, react = core, vue = core, svelte = react, angular = react) => ({ core, react, vue, svelte, angular });
 const published = (set) => async (pkg, version) => set.has(`${pkg}@${version}`);
 const never = async () => {
   throw new Error('isPublished must not be called on this path');
@@ -85,7 +85,7 @@ describe('decide()', () => {
       now: V('0.3.0'),
       prev: V('0.3.0'),
       stamp: V('0.2.1'),
-      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0', 'vue@0.3.0'])),
+      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0', 'vue@0.3.0', 'svelte@0.3.0', 'angular@0.3.0'])),
     });
     assert.equal(r.publish, true);
     assert.match(r.reason, /a missed release/);
@@ -97,7 +97,7 @@ describe('decide()', () => {
       now: V('0.3.0'),
       prev: V('0.3.0'),
       stamp: V('0.2.1'),
-      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0'])),
+      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0', 'svelte@0.3.0', 'angular@0.3.0'])),
     });
     assert.equal(r.publish, false);
     assert.match(r.reason, /@fluxgantt\/vue@0\.3\.0 not on the registry/);
@@ -115,7 +115,7 @@ describe('decide()', () => {
       now: V('0.3.0'),
       prev: V('0.3.0'),
       stamp: {},
-      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0', 'vue@0.3.0'])),
+      isPublished: published(new Set(['core@0.3.0', 'react@0.3.0', 'vue@0.3.0', 'svelte@0.3.0', 'angular@0.3.0'])),
     });
     assert.equal(r.publish, true);
   });
@@ -128,13 +128,13 @@ describe('decide()', () => {
   test('stamp NEWER than the source -> no-op (re-run of an old failed run must not downgrade)', async () => {
     const r = await decide({ event: 'workflow_run', now: V('0.3.0'), prev: V('0.2.1'), stamp: V('0.4.0'), isPublished: never });
     assert.equal(r.publish, false);
-    assert.match(r.reason, /newer versions \(@fluxgantt\/core@0\.4\.0, @fluxgantt\/react@0\.4\.0, @fluxgantt\/vue@0\.4\.0\)/);
+    assert.match(r.reason, /newer versions \(@fluxgantt\/core@0\.4\.0, @fluxgantt\/react@0\.4\.0, @fluxgantt\/vue@0\.4\.0, @fluxgantt\/svelte@0\.4\.0, @fluxgantt\/angular@0\.4\.0\)/);
   });
 
   test('stamp newer for ONE package is enough to refuse', async () => {
     const r = await decide({ event: 'workflow_dispatch', now: V('0.3.0', '0.2.0', '0.2.0'), prev: null, stamp: V('0.2.1', '0.2.1', '0.2.0'), isPublished: never });
     assert.equal(r.publish, false);
-    assert.match(r.reason, /@fluxgantt\/react@0\.2\.1\)/);
+    assert.match(r.reason, /@fluxgantt\/react@0\.2\.1, @fluxgantt\/svelte@0\.2\.1, @fluxgantt\/angular@0\.2\.1\)/);
   });
 
   test('a pre-release source never overwrites its own release in the stamp', async () => {
@@ -218,7 +218,7 @@ describe('CLI against a real git history and a mock registry', () => {
 
   before(async () => {
     server = createServer((req, res) => {
-      const m = req.url.match(/^\/@fluxgantt\/(core|react|vue)\/([^/]+)$/);
+      const m = req.url.match(/^\/@fluxgantt\/(core|react|vue|svelte|angular)\/([^/]+)$/);
       if (!m || !onRegistry.has(`${m[1]}@${m[2]}`)) {
         res.writeHead(404).end('{}');
         return;
@@ -253,7 +253,7 @@ describe('CLI against a real git history and a mock registry', () => {
   test('versionsAt reads HEAD and HEAD^', () => {
     assert.deepEqual(versionsAt(repo, 'HEAD'), V('0.3.0', '0.2.0', '0.2.0'));
     assert.deepEqual(versionsAt(repo, 'HEAD^'), V('0.2.1', '0.1.2', '0.1.2'));
-    assert.deepEqual(versionsAt(repo, 'HEAD~5'), { core: null, react: null, vue: null });
+    assert.deepEqual(versionsAt(repo, 'HEAD~5'), { core: null, react: null, vue: null, svelte: null, angular: null });
   });
 
   test('bump commit with no branch: publish=true, reason in the step summary', async () => {
@@ -275,7 +275,7 @@ describe('CLI against a real git history and a mock registry', () => {
     assert.equal(r.output, 'publish=false\n');
     assert.match(r.summary, /not on the registry/);
 
-    onRegistry = new Set(['core@0.3.0', 'react@0.2.0', 'vue@0.2.0']);
+    onRegistry = new Set(['core@0.3.0', 'react@0.2.0', 'vue@0.2.0', 'svelte@0.2.0', 'angular@0.2.0']);
     r = await run(['--event', 'workflow_run', '--source', repo, '--stamp', stamp]);
     assert.equal(r.output, 'publish=true\n');
     assert.match(r.summary, /a missed release/);

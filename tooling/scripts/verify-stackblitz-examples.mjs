@@ -90,6 +90,8 @@ for (const example of MANIFEST) {
   if (scripts.build) {
     run(dir, ['run', 'build']);
     const pages = (await readdir(dir)).filter((f) => f.endsWith('.html')).sort();
+    // Angular keeps its page at src/index.html and builds it to dist/index.html.
+    if (pages.length === 0 && existsSync(join(dir, 'src', 'index.html'))) pages.push('index.html');
     const missing = pages.filter((p) => !existsSync(join(dir, 'dist', p)));
     if (pages.length === 0 || missing.length > 0) fail(`${example.dir}: dist is missing ${missing.join(', ') || 'every page'}`);
     results.push(`${example.dir}: install + ${scripts.typecheck ? 'typecheck + ' : ''}build ok (${pages.length} page(s))`);

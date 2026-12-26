@@ -36,7 +36,7 @@ const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
 
 /** The published packages an example may depend on. Anything else under `@fluxgantt/` is
  * workspace-only tooling (`@fluxgantt/tsconfig`, `@fluxgantt/eslint-config`) and is dropped. */
-export const PUBLISHED_PACKAGES = ['core', 'react', 'vue'];
+export const PUBLISHED_PACKAGES = ['core', 'react', 'vue', 'svelte', 'angular'];
 
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const SHA_RE = /^([0-9a-f]{7,40}|unknown)$/;
@@ -109,6 +109,27 @@ export const MANIFEST = [
     tsconfig: 'tsconfig.json',
   },
   {
+    dir: 'svelte',
+    source: 'examples/svelte-vite-demo',
+    title: 'FluxGantt Svelte',
+    startFile: 'src/App.svelte',
+    files: ['index.html', 'vite.config.ts'],
+    dirs: ['src'],
+    generated: {},
+    tsconfig: 'tsconfig.json',
+  },
+  {
+    dir: 'angular',
+    source: 'examples/angular-demo',
+    title: 'FluxGantt Angular',
+    startFile: 'src/app.ts',
+    // tsconfig.json is self-contained and copied verbatim: flattening would drop angularCompilerOptions.
+    files: ['angular.json', 'tsconfig.json'],
+    dirs: ['src'],
+    generated: {},
+    tsconfig: null,
+  },
+  {
     dir: 'headless',
     source: 'tooling/stackblitz-templates/headless',
     title: 'FluxGantt headless',
@@ -137,7 +158,7 @@ export const DEPENDENCY_OVERRIDES = {};
 /** Files and keys that never appear in the output, whatever the source contains. */
 const DROPPED_TSCONFIG_KEYS = ['declaration', 'declarationMap', 'sourceMap', 'ignoreDeprecations', 'composite'];
 const PACKAGE_JSON_KEYS = ['name', 'version', 'private', 'type', 'description', 'scripts', 'dependencies', 'devDependencies'];
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.mjs', '.jsx', '.vue'];
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.mjs', '.jsx', '.vue', '.svelte'];
 
 export class GeneratorError extends Error {}
 
@@ -223,13 +244,13 @@ export function rewritePackageJson(source, specs, { label, mode, description }) 
   if (devDeps && Object.keys(devDeps).length > 0) out.devDependencies = devDeps;
   else delete out.devDependencies;
 
-  // In tarball mode the react/vue tarballs declare `@fluxgantt/core: x.y.z` (pnpm rewrote their
+  // In tarball mode the wrapper tarballs declare `@fluxgantt/core: x.y.z` (pnpm rewrote their
   // `workspace:*` at pack time), which npm would fetch from the REGISTRY. Force the transitive
   // core onto the local tarball too, or the check would test the PR's wrapper against released core.
   // npm requires an override of a direct dependency to equal that dependency's spec exactly.
   if (mode.kind === 'local-tarballs') {
     const all = { ...out.dependencies, ...out.devDependencies };
-    if (Object.keys(all).some((n) => n === '@fluxgantt/react' || n === '@fluxgantt/vue')) {
+    if (Object.keys(all).some((n) => n.startsWith('@fluxgantt/') && n !== '@fluxgantt/core')) {
       out.overrides = { '@fluxgantt/core': specs.core };
     }
   }
@@ -364,7 +385,7 @@ This branch is written by \`tooling/scripts/build-stackblitz-examples.mjs\` and 
 on the next release; edit the source in the main branch instead.
 
 Source commit: \`${stamp.sourceSha}\`
-Packages: \`@fluxgantt/core@${stamp.core}\`, \`@fluxgantt/react@${stamp.react}\`, \`@fluxgantt/vue@${stamp.vue}\`
+Packages: ${PUBLISHED_PACKAGES.map((p) => `\`@fluxgantt/${p}@${stamp[p]}\``).join(', ')}
 
 | Folder | Generated from |
 |---|---|
@@ -650,7 +671,7 @@ async function emit({ options, log, sourceRoot, out, mode, sourceSha, versions, 
     log(`registry: all ${new Set(fluxImports.map((i) => i.spec)).size} @fluxgantt specifiers are published`);
   }
 
-  const stamp = { sourceSha, core: versions.core, react: versions.react, vue: versions.vue };
+  const stamp = { sourceSha, ...versions };
   await writeOut(join(out, '.stackblitz-stamp.json'), json(stamp));
   await writeOut(join(out, 'README.md'), rootReadme(stamp));
   written.push('.stackblitz-stamp.json', 'README.md');

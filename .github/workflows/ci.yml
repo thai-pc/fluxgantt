@@ -133,24 +133,24 @@ jobs:
         run: pnpm install --frozen-lockfile --force
 
       - name: Build the published packages
-        run: pnpm exec turbo run build --filter=@fluxgantt/core --filter=@fluxgantt/react --filter=@fluxgantt/vue
+        run: pnpm exec turbo run build --filter=@fluxgantt/core --filter=@fluxgantt/react --filter=@fluxgantt/vue --filter=@fluxgantt/svelte --filter=@fluxgantt/angular
 
       - name: Pack them (what npm would install)
         # pnpm rewrites `workspace:*` inside each tarball to the workspace version; the generator
         # then pins the transitive core to the local tarball with npm `overrides`.
-        run: pnpm --filter @fluxgantt/core --filter @fluxgantt/react --filter @fluxgantt/vue exec pnpm pack --pack-destination "$RUNNER_TEMP/tgz"
+        run: pnpm --filter @fluxgantt/core --filter @fluxgantt/react --filter @fluxgantt/vue --filter @fluxgantt/svelte --filter @fluxgantt/angular exec pnpm pack --pack-destination "$RUNNER_TEMP/tgz"
 
       - name: Generate the StackBlitz copies (local-tarball mode)
         run: node tooling/scripts/build-stackblitz-examples.mjs --out "$RUNNER_TEMP/sb/out" --versions "local-tarballs=$RUNNER_TEMP/tgz"
 
-      - name: Cache the npm download cache (the four clean-room installs)
+      - name: Cache the npm download cache (the six clean-room installs)
         # Only ~/.npm (content-addressed, integrity-checked tarballs), never node_modules: every
         # install still resolves from scratch, so the clean room stays clean. The generated copies
         # have no lockfile, hence the key on the example manifests.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
-          key: stackblitz-npm-${{ runner.os }}-${{ hashFiles('examples/plain-html-demo/package.json', 'examples/react-vite-demo/package.json', 'examples/vue-vite-demo/package.json', 'tooling/stackblitz-templates/headless/package.json') }}
+          key: stackblitz-npm-${{ runner.os }}-${{ hashFiles('examples/plain-html-demo/package.json', 'examples/react-vite-demo/package.json', 'examples/vue-vite-demo/package.json', 'examples/svelte-vite-demo/package.json', 'examples/angular-demo/package.json', 'tooling/stackblitz-templates/headless/package.json') }}
           restore-keys: stackblitz-npm-${{ runner.os }}-
 
       - name: Clean-room npm install + typecheck + build (+ start for headless)

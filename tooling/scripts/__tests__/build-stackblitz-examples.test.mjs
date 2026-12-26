@@ -10,6 +10,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   MANIFEST,
+  PUBLISHED_PACKAGES as PACKAGES,
   VANILLA_PAGES,
   exportsHas,
   findHtmlRefs,
@@ -49,6 +50,7 @@ async function readTree(root) {
 
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const repoVersion = async (pkg) => (await readJson(join(REPO, 'packages', pkg, 'package.json'))).version;
+const repoVersions = async () => Object.fromEntries(await Promise.all(PACKAGES.map(async (p) => [p, await repoVersion(p)])));
 
 /** A minimal copy of the repo: what the generator reads, nothing else. Mutate it per test. */
 async function fixtureRepo() {
@@ -56,7 +58,7 @@ async function fixtureRepo() {
   const paths = [
     'tsconfig.base.json',
     'tooling/tsconfig',
-    ...['core', 'react', 'vue'].map((p) => `packages/${p}/package.json`),
+    ...PACKAGES.map((p) => `packages/${p}/package.json`),
     ...MANIFEST.map((e) => e.source),
   ];
   for (const p of paths) {
@@ -87,7 +89,7 @@ describe('generate() against the real repo (workspace mode)', () => {
   });
 
   test('workspace:* becomes ^<version>; tooling packages dropped; other deps byte-identical', async () => {
-    const versions = { core: await repoVersion('core'), react: await repoVersion('react'), vue: await repoVersion('vue') };
+    const versions = await repoVersions();
     for (const example of MANIFEST) {
       const src = await readJson(join(REPO, example.source, 'package.json'));
       const gen = JSON.parse(tree[`${example.dir}/package.json`]);
@@ -141,7 +143,7 @@ describe('generate() against the real repo (workspace mode)', () => {
     assert.ok(paths.every((p) => !/canvas-.*harness/.test(p)), 'canvas harnesses must not ship');
     assert.ok(paths.every((p) => !/(conflicts|edit-hooks)\./.test(p)), 'Playwright-only fixture pages must not ship');
     const top = new Set(paths.map((p) => p.split('/')[0]));
-    assert.deepEqual([...top].sort(), ['.stackblitz-stamp.json', 'README.md', 'headless', 'react', 'vanilla', 'vue']);
+    assert.deepEqual([...top].sort(), ['.stackblitz-stamp.json', 'README.md', 'angular', 'headless', 'react', 'svelte', 'vanilla', 'vue']);
   });
 
   test('vanilla vite.config.ts lists exactly the six pages and no fs.allow', () => {
@@ -164,9 +166,7 @@ describe('generate() against the real repo (workspace mode)', () => {
     const stamp = JSON.parse(tree['.stackblitz-stamp.json']);
     assert.deepEqual(stamp, {
       sourceSha: SHA,
-      core: await repoVersion('core'),
-      react: await repoVersion('react'),
-      vue: await repoVersion('vue'),
+      ...(await repoVersions()),
     });
     assert.match(tree['README.md'], new RegExp(SHA));
     assert.match(tree['README.md'], /do not edit/);
@@ -186,7 +186,7 @@ describe('generate() against the real repo (workspace mode)', () => {
 describe('generate() in local-tarballs mode', () => {
   test('file: specifiers to the tarballs, and core pinned via overrides for the wrappers only', async () => {
     const tgz = await tmp('tgz');
-    for (const pkg of ['core', 'react', 'vue']) await writeFile(join(tgz, `fluxgantt-${pkg}-${await repoVersion(pkg)}.tgz`), '');
+    for (const pkg of PACKAGES) await writeFile(join(tgz, `fluxgantt-${pkg}-${await repoVersion(pkg)}.tgz`), '');
     const out = join(await tmp('out'), 'sb');
     await generate({ out, sourceSha: SHA, versions: { kind: 'local-tarballs', dir: tgz } });
     const coreSpec = `file:${join(tgz, `fluxgantt-core-${await repoVersion('core')}.tgz`)}`;
@@ -332,13 +332,13 @@ describe('generate() failures on a fixture repo', () => {
 describe('--check-registry against a mock registry', () => {
   let server;
   let base;
-  const exportsFor = { core: ['.', './io', './render', './interaction', './theme', './responsive', './viewport'], react: ['.'], vue: ['.'] };
+  const exportsFor = { core: ['.', './io', './render', './interaction', './theme', './responsive', './viewport'], react: ['.'], vue: ['.'], svelte: ['.'], angular: ['.'] };
   let omit = null;
   let notFound = null;
   let wildcard = false;
   before(async () => {
     server = createServer((req, res) => {
-      const m = req.url.match(/^\/@fluxgantt\/(core|react|vue)\/([^/]+)$/);
+      const m = req.url.match(/^\/@fluxgantt\/(core|react|vue|svelte|angular)\/([^/]+)$/);
       if (!m || m[1] === notFound) {
         res.writeHead(404).end('{}');
         return;
@@ -502,14 +502,14 @@ describe('check-stackblitz-links', () => {
     const text = [
       allDirs(),
       link('react', 'src/App.tsx', 'master'),
-      link('svelte', 'src/App.svelte'),
+      link('solid', 'src/App.tsx'),
       link('vanilla', 'src/canvas-harness.ts'),
       'https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vue',
     ].join('\n');
     const { problems } = await checkLinks({ 'README.md': text });
     const joined = problems.join('\n');
     assert.match(joined, /ref must be "stackblitz" \(got "master"\)/);
-    assert.match(joined, /"svelte" is not a generated folder/);
+    assert.match(joined, /"solid" is not a generated folder/);
     assert.match(joined, /\?file=src\/canvas-harness\.ts is not generated for vanilla\//);
     assert.match(joined, /missing \?file=/);
   });

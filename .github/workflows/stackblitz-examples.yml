@@ -77,6 +77,8 @@ jobs:
       core: ${{ steps.versions.outputs.core }}
       react: ${{ steps.versions.outputs.react }}
       vue: ${{ steps.versions.outputs.vue }}
+      svelte: ${{ steps.versions.outputs.svelte }}
+      angular: ${{ steps.versions.outputs.angular }}
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     env:
       # Every `${{ }}` value reaches shell code through env, never by interpolation into `run:`.
@@ -145,7 +147,7 @@ jobs:
         id: versions
         working-directory: src
         run: |
-          for pkg in core react vue; do
+          for pkg in core react vue svelte angular; do
             v="$(node -p "require('./packages/$pkg/package.json').version")"
             if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
               echo "::error::malformed @fluxgantt/$pkg version"
@@ -178,9 +180,11 @@ jobs:
           CORE: ${{ steps.versions.outputs.core }}
           REACT: ${{ steps.versions.outputs.react }}
           VUE: ${{ steps.versions.outputs.vue }}
+          SVELTE: ${{ steps.versions.outputs.svelte }}
+          ANGULAR: ${{ steps.versions.outputs.angular }}
         run: |
           deadline=$((SECONDS + 1200))
-          for spec in "core@$CORE" "react@$REACT" "vue@$VUE"; do
+          for spec in "core@$CORE" "react@$REACT" "vue@$VUE" "svelte@$SVELTE" "angular@$ANGULAR"; do
             until [[ "$(npm view "@fluxgantt/$spec" version --prefer-online 2> /dev/null)" == "${spec#*@}" ]]; do
               if (( SECONDS >= deadline )); then
                 echo "::error::@fluxgantt/$spec is not on the registry after 20 minutes. Re-run this workflow once it is."
@@ -205,9 +209,11 @@ jobs:
           CORE: ${{ steps.versions.outputs.core }}
           REACT: ${{ steps.versions.outputs.react }}
           VUE: ${{ steps.versions.outputs.vue }}
+          SVELTE: ${{ steps.versions.outputs.svelte }}
+          ANGULAR: ${{ steps.versions.outputs.angular }}
         run: >-
           node src/tooling/scripts/validate-stackblitz-artifact.mjs "$RUNNER_TEMP/sb/out"
-          --expect-sha "$SHA" --expect-core "$CORE" --expect-react "$REACT" --expect-vue "$VUE"
+          --expect-sha "$SHA" --expect-core "$CORE" --expect-react "$REACT" --expect-vue "$VUE" --expect-svelte "$SVELTE" --expect-angular "$ANGULAR"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
@@ -285,9 +291,11 @@ jobs:
           CORE: ${{ needs.generate.outputs.core }}
           REACT: ${{ needs.generate.outputs.react }}
           VUE: ${{ needs.generate.outputs.vue }}
+          SVELTE: ${{ needs.generate.outputs.svelte }}
+          ANGULAR: ${{ needs.generate.outputs.angular }}
         run: >-
           node trusted/tooling/scripts/validate-stackblitz-artifact.mjs "$RUNNER_TEMP/dl/stackblitz-examples"
-          --expect-sha "$SHA" --expect-core "$CORE" --expect-react "$REACT" --expect-vue "$VUE"
+          --expect-sha "$SHA" --expect-core "$CORE" --expect-react "$REACT" --expect-vue "$VUE" --expect-svelte "$SVELTE" --expect-angular "$ANGULAR"
 
       - name: Force-push the stackblitz branch
         env:
@@ -296,6 +304,8 @@ jobs:
           CORE: ${{ needs.generate.outputs.core }}
           REACT: ${{ needs.generate.outputs.react }}
           VUE: ${{ needs.generate.outputs.vue }}
+          SVELTE: ${{ needs.generate.outputs.svelte }}
+          ANGULAR: ${{ needs.generate.outputs.angular }}
         run: |
           tree="$RUNNER_TEMP/dl/stackblitz-examples"
           gitdir="$RUNNER_TEMP/stackblitz.git"
@@ -313,9 +323,9 @@ jobs:
               "$@"
           }
           g add --all
-          g commit --quiet -m "chore: stackblitz examples for core@$CORE react@$REACT vue@$VUE (from ${SHA:0:12})"
+          g commit --quiet -m "chore: stackblitz examples for core@$CORE react@$REACT vue@$VUE svelte@$SVELTE angular@$ANGULAR (from ${SHA:0:12})"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
             push --force "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/stackblitz:refs/heads/stackblitz
-          echo "Pushed stackblitz for core@$CORE react@$REACT vue@$VUE (source $SHA)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Pushed stackblitz for core@$CORE react@$REACT vue@$VUE svelte@$SVELTE angular@$ANGULAR (source $SHA)" >> "$GITHUB_STEP_SUMMARY"

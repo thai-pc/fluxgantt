@@ -209,15 +209,15 @@ touch), so run it by hand before a release that touches `withResponsive()`:
 
 ## StackBlitz examples
 
-The README (and the docs site's examples page, in its own repository) link four StackBlitz projects (vanilla, React, Vue,
-headless) at `https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/<dir>`. StackBlitz
+The README (and the docs site's examples page, in its own repository) link six StackBlitz projects (vanilla, React, Vue,
+Svelte, Angular, headless) at `https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/<dir>`. StackBlitz
 imports only that folder and installs it with npm, so it cannot open `examples/*` directly
 (`workspace:*`, a tsconfig that `extends` outside the folder, Playwright harness pages). Instead:
 
 - **The `stackblitz` branch is generated. Never edit or protect it.** It is a single
   force-pushed commit of standalone copies written by `tooling/scripts/build-stackblitz-examples.mjs`
   (an explicit allow-list of files, `workspace:*` replaced by `^<published version>`, tsconfig
-  flattened). Its `.stackblitz-stamp.json` records the source commit and the three versions.
+  flattened). Its `.stackblitz-stamp.json` records the source commit and the five package versions.
   The in-repo examples stay on `workspace:*` and keep driving Playwright.
 - **It refreshes itself after each release.** `.github/workflows/stackblitz-examples.yml` runs
   when `Release` completes. Whether to regenerate is decided by `tooling/scripts/stackblitz-decide.mjs`
@@ -265,7 +265,7 @@ node tooling/scripts/build-stackblitz-examples.mjs --out /tmp/fg-sb/registry --c
 **One-time manual gate after the first generated release.** The automated checks prove the
 copies install and build with Node, not that StackBlitz's WebContainers run them. Whether Vite 8
 (Rolldown and lightningcss, native addons with wasm fallbacks) boots there is **unverified**. Open
-each of the four links once in **Chrome, Firefox and Safari** and confirm the chart renders and a
+each link once (the Angular one has not been checked yet: Angular 22 needs Node >= 22.22.3 inside WebContainers) in **Chrome, Firefox and Safari** and confirm the chart renders and a
 drag works; record the result here. Safari matters most: it has no native Temporal, so it is the
 browser that proves the examples' `src/temporal.ts` polyfill bootstrap works.
 
