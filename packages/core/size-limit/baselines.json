@@ -6,15 +6,15 @@
     "Everything composed (all mixins incl. grid + grid editing, gzip)": 38631
   },
   "soft": {
-    "Base + withIo (import/export, no rendering, gzip)": 12678,
-    "Base + withRender (static painted chart, gzip)": 14837,
-    "Base + withRender + withTheme (light/dark switchable chart, gzip)": 15523,
-    "Base + withRender + withInteraction + withResponsive (touch-adapted editable chart, gzip)": 21075,
-    "Base + withRender + withViewport (scrollTo/setDensity chart, gzip)": 15757,
-    "Base + withConflicts (headless conflict detector + watcher, gzip)": 9423,
-    "Base + withRender + withEditHooks (dblclick/contextmenu/keyboard host hooks, gzip)": 16194,
-    "Base + withRender + withRtl (mirrored right-to-left chart, gzip)": 15284,
-    "Base + withRender + withGrid (pinned columns grid + CSV report, gzip)": 22203,
-    "Base + withRender + withInteraction + withGrid + withGridEditing (editable grid, eager shell, gzip)": 29336
+    "Base + withIo (import/export, no rendering, gzip)": 14607,
+    "Base + withRender (static painted chart, gzip)": 17034,
+    "Base + withRender + withTheme (light/dark switchable chart, gzip)": 17730,
+    "Base + withRender + withInteraction + withResponsive (touch-adapted editable chart, gzip)": 24134,
+    "Base + withRender + withViewport (scrollTo/setDensity chart, gzip)": 17990,
+    "Base + withConflicts (headless conflict detector + watcher, gzip)": 10666,
+    "Base + withRender + withEditHooks (dblclick/contextmenu/keyboard host hooks, gzip)": 18453,
+    "Base + withRender + withRtl (mirrored right-to-left chart, gzip)": 17537,
+    "Base + withRender + withGrid (pinned columns grid + CSV report, gzip)": 23630,
+    "Base + withRender + withInteraction + withGrid + withGridEditing (editable grid, eager shell, gzip)": 30259
   }
 }

@@ -10,6 +10,9 @@ fixes; there are no maintained release branches yet.
 | `@fluxgantt/core` | latest release |
 | `@fluxgantt/react` | latest release |
 | `@fluxgantt/vue` | latest release |
+| `@fluxgantt/svelte` | latest release |
+| `@fluxgantt/angular` | latest release |
+| `@fluxgantt/mcp` | latest release |
 
 ## Reporting a vulnerability
 
