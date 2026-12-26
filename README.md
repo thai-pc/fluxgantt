@@ -120,14 +120,14 @@ hard budgets that fail CI; the others are tracked report-only:
 
 | What you compose | gzip |
 |---|---|
-| `createGantt()` — headless engine only | **<!--sz:hello.2-->9.03<!--/sz--> KiB** |
-| `+ withIo` | <!--sz:io.2-->14.33<!--/sz--> KiB |
-| `+ withRender` — a painted chart | <!--sz:render.2-->16.50<!--/sz--> KiB |
-| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.05<!--/sz--> KiB** |
-| `+ withRender + withTheme` | <!--sz:theme.2-->17.17<!--/sz--> KiB |
-| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.49<!--/sz--> KiB |
-| `+ withIo + withRender + withInteraction` | <!--sz:kitchen.2-->26.98<!--/sz--> KiB |
-| Every mixin composed (incl. grid and grid editing) | <!--sz:everything.2-->39.75<!--/sz--> KiB |
+| `createGantt()` — headless engine only | **<!--sz:hello.2-->9.05<!--/sz--> KiB** |
+| `+ withIo` | <!--sz:io.2-->14.26<!--/sz--> KiB |
+| `+ withRender` — a painted chart | <!--sz:render.2-->16.63<!--/sz--> KiB |
+| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.11<!--/sz--> KiB** |
+| `+ withRender + withTheme` | <!--sz:theme.2-->17.31<!--/sz--> KiB |
+| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.57<!--/sz--> KiB |
+| `+ withIo + withRender + withInteraction` | <!--sz:kitchen.2-->26.92<!--/sz--> KiB |
+| Every mixin composed (incl. grid and grid editing) | <!--sz:everything.2-->39.77<!--/sz--> KiB |
 
 **These figures exclude the Temporal polyfill.** Core reads `globalThis.Temporal` and ships no
 polyfill. Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**
@@ -138,9 +138,9 @@ The install is shown in the setup section above.
 Required host CSS: **none** — every visual property is written inline with a `--fg-*` token
 fallback, so a stylesheet is only needed to *override* defaults.
 
-For context, `dhtmlx-gantt@10.0.3` (the MIT Community edition) is **226 KiB gzip** including its
-required stylesheet, and `frappe-gantt@1.2.2` is **14.9 KiB** — smaller than an editable FluxGantt
-chart, because it has no critical path, no dependency types beyond finish-to-start, no working
+For context, `dhtmlx-gantt@10.1.2` (the MIT Community edition) is **336 KiB gzip** including its
+required stylesheet, and `frappe-gantt@1.4.2` is **15.9 KiB** — smaller than an editable FluxGantt
+chart, because it has no critical path, no dependency types beyond finish-to-start, no working-hours
 calendar and no types. Those figures come from
 [`tooling/scripts/measure-competitor-bundles.mjs`](./tooling/scripts/measure-competitor-bundles.mjs),
 which packs each library from npm at a pinned version and gzips its own entry point, so you can

@@ -35,8 +35,8 @@ import { join } from 'node:path';
 
 /** Published entry points, taken from each package's own `package.json`. */
 const TARGETS = [
-  { pkg: 'dhtmlx-gantt', version: '10.0.3', js: 'codebase/dhtmlxgantt.js', css: 'codebase/dhtmlxgantt.css' },
-  { pkg: 'frappe-gantt', version: '1.2.2', js: 'dist/frappe-gantt.umd.js', css: 'dist/frappe-gantt.css' },
+  { pkg: 'dhtmlx-gantt', version: '10.1.2', js: 'codebase/dhtmlxgantt.js', css: 'codebase/dhtmlxgantt.css' },
+  { pkg: 'frappe-gantt', version: '1.4.2', js: 'dist/frappe-gantt.umd.js', css: 'dist/frappe-gantt.css' },
 ];
 
 const KIB = 1024;

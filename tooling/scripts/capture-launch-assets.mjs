@@ -51,7 +51,7 @@ const NO_COPY = args.has('--no-copy');
 
 // Competitor figures (KiB gzip incl. required CSS): tooling/scripts/measure-competitor-bundles.mjs,
 // as published on the docs site's /docs/comparison page. Not measured here.
-const COMPETITORS = { dhtmlx: 226.18, frappe: 14.89 };
+const COMPETITORS = { dhtmlx: 336.06, frappe: 15.86 };
 
 // Files whose `sz` markers are rewritten. Relative to the repo root.
 const SYNC_FILES = [
