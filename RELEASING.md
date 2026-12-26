@@ -44,10 +44,9 @@ the repo is ever recreated:
 - [x] **`@fluxgantt/mcp` trusted publisher** (added 2026-12-26; first published by hand, 0.1.0):
       `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. 0.1.1 is the
       first release through it, which validates the connection.
-- [ ] **`@fluxgantt/svelte` trusted publisher** (first published by hand, 0.1.0, 2026-12-26):
-      `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. Add it only when
-      a release follows within two days. A core release bumps `svelte` too, so the publish job fails
-      on `svelte` without it.
+- [x] **`@fluxgantt/svelte` trusted publisher** (added 2026-12-26; first published by hand, 0.1.0):
+      `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. 0.1.1 is the
+      first release through it, which validates the connection.
 - [x] **Settings → Actions → General → "Workflows can create and approve pull requests"**, or
       `changesets/action` cannot open the version PR. Set via
       `gh api -X PUT repos/thai-pc/fluxgantt/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`
