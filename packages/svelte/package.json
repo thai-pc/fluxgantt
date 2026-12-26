@@ -1,6 +1,6 @@
 {
   "name": "@fluxgantt/svelte",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "FluxGantt Svelte 5 wrapper — <FluxGantt> component + createFluxGantt attachment.",
   "license": "MIT",
   "keywords": [
