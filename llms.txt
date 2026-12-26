@@ -5,8 +5,9 @@
 > import/export are opt-in mixins. Critical path (CPM) is in the MIT core. Pre-1.0 (0.x): a minor
 > release may change an exported type or event name.
 
-Packages on npm: `@fluxgantt/core`, `@fluxgantt/react` (React 18.2+ / 19), `@fluxgantt/vue` (Vue 3.4+).
-Svelte and Angular wrappers are planned, not available.
+Packages on npm: `@fluxgantt/core`, `@fluxgantt/react` (React 18.2+ / 19), `@fluxgantt/vue` (Vue 3.4+),
+`@fluxgantt/svelte` (Svelte 5.29+).
+An Angular wrapper is planned, not available.
 
 ## Things to get right when generating code
 
@@ -77,6 +78,8 @@ gantt.mount(document.getElementById('gantt')!);
 - React: `<FluxGantt>` and `useFluxGantt` from `@fluxgantt/react`; `<FluxGanttGrid>` from
   `@fluxgantt/react/grid`; `<FluxGanttGridEditing>` from `@fluxgantt/react/grid-editing`.
 - Vue: the same names from `@fluxgantt/vue`, `@fluxgantt/vue/grid`, `@fluxgantt/vue/grid-editing`.
+- Svelte: `<FluxGantt>` and `createFluxGantt` from `@fluxgantt/svelte`; `<FluxGanttGrid>` from
+  `@fluxgantt/svelte/grid`; `<FluxGanttGridEditing>` from `@fluxgantt/svelte/grid-editing`.
 
 ## Size
 

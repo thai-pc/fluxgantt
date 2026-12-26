@@ -7,7 +7,7 @@ you can tell which breaking changes to expect and which to rule out.
 ## What counts as public API
 
 Everything exported from a documented entry point (`@fluxgantt/core`, `@fluxgantt/core/<subpath>`,
-`@fluxgantt/react`, `@fluxgantt/vue`) and recorded in that package's `etc/*.api.md` report:
+`@fluxgantt/react`, `@fluxgantt/vue`, `@fluxgantt/svelte`) and recorded in that package's `etc/*.api.md` report:
 functions, classes, types, constants, event names and payloads, config fields, error class names
 and documented error fields. The **order and cardinality of events per mutation**, as pinned by the
 golden event-log tests, is also public.
@@ -79,7 +79,7 @@ These may change in a minor release even though the symbol is stable:
 
 ## Wrappers
 
-`@fluxgantt/react` and `@fluxgantt/vue` follow the same tiers for their own symbols. Types they
+`@fluxgantt/react`, `@fluxgantt/vue` and `@fluxgantt/svelte` follow the same tiers for their own symbols. Types they
 re-export from core carry core's tier.
 
 ## How it is enforced

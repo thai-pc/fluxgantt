@@ -31,6 +31,7 @@ above 2000 tasks), and does all date/time math with the Temporal API.
 pnpm add @fluxgantt/core        # headless engine + SVG renderer
 pnpm add @fluxgantt/react       # optional: React 18/19 wrapper
 pnpm add @fluxgantt/vue         # optional: Vue 3 wrapper
+pnpm add @fluxgantt/svelte      # optional: Svelte 5 wrapper
 ```
 
 ## Quick start
@@ -103,7 +104,8 @@ Using React or Vue? See [`examples/react-vite-demo`](./examples/react-vite-demo)
 - **i18n** — host-injected message functions; dates localized through `Intl`.
 - **Accessibility** — ARIA `treegrid`, focus indicators, `prefers-reduced-motion`; WCAG 2.1 AA.
 - **Export / import** — JSON, CSV, SVG, PNG; strict, validated import.
-- **Wrappers** — `@fluxgantt/react` (`<FluxGantt>` + `useFluxGantt`), `@fluxgantt/vue`.
+- **Wrappers** — `@fluxgantt/react` (`<FluxGantt>` + `useFluxGantt`), `@fluxgantt/vue`,
+  `@fluxgantt/svelte`.
 
 ## Bundle size
 
@@ -146,11 +148,10 @@ the docs site's [comparison page](https://fluxgantt.thai-pc.com/docs/comparison)
 
 | Tier | Price | Includes |
 |---|---|---|
-| **Core** (MIT) | Free | Rendering, dependencies (FS/SS/FF/SF), hierarchy, critical path, React/Vue (Svelte/Angular planned), export PNG/SVG/JSON/CSV |
+| **Core** (MIT) | Free | Rendering, dependencies (FS/SS/FF/SF), hierarchy, critical path, React/Vue/Svelte (Angular planned), export PNG/SVG/JSON/CSV |
 | **Pro** (perpetual) | About $600–800/dev, **planned, not yet on sale** | Resource view + leveling, baselines, constraints, MS Project XML I/O, PDF branding. 12 months of updates, optional renewal. Use in SaaS products allowed, no OEM surcharge |
 
-Only the **Core** tier exists today. Svelte and Angular wrappers are planned as part of the MIT
-core. There is no hosted Cloud plan on the roadmap.
+Only the **Core** tier exists today. An Angular wrapper is planned as part of the MIT core. There is no hosted Cloud plan on the roadmap.
 
 ## Repo layout (monorepo — pnpm + turbo)
 

@@ -27,7 +27,12 @@ try {
   }
   for (const tgz of readdirSync(out).filter((f) => f.endsWith('.tgz'))) {
     try {
-      execFileSync('pnpm', ['exec', 'attw', join(out, tgz), '--profile', 'node16'], { cwd: repoRoot, stdio: 'inherit' });
+      // Svelte packages (svelte-package output) are ESM only and import `./X.svelte`, which only a
+      // Svelte-aware bundler resolves: skip the two rules that report exactly that.
+      const svelte = tgz.startsWith('fluxgantt-svelte-')
+        ? ['--ignore-rules', 'cjs-resolves-to-esm', 'internal-resolution-error']
+        : [];
+      execFileSync('pnpm', ['exec', 'attw', join(out, tgz), '--profile', 'node16', ...svelte], { cwd: repoRoot, stdio: 'inherit' });
     } catch {
       failed++;
     }
