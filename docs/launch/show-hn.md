@@ -84,13 +84,14 @@ chart that doesn't paint isn't a fair number.
 What it does today: FS/SS/FF/SF dependencies with lag/lead, hierarchy with summary rollup, critical
 path (CPM), a DST-correct working calendar, drag to move/resize/link, keyboard navigation, an ARIA
 `treegrid` targeting WCAG 2.1 AA, light/dark theming, touch-adapted layout, JSON/CSV/SVG/PNG
-import-export, and React and Vue wrappers. Canvas takes over from SVG automatically above 2,000
-tasks.
+import-export, and React, Vue, Svelte and Angular wrappers (the last two are new, and the Angular one
+needs Angular 22). There is also an MCP server, so an AI assistant can drive the engine. Canvas takes
+over from SVG automatically above 2,000 tasks.
 
 What it doesn't: resource leveling, baselines, task constraints and MS Project XML are planned for a
 paid Pro tier (a perpetual licence that allows SaaS use; planned, not on sale) — worth saying
 plainly, since dhtmlx Community ships MS Project I/O for free today.
-No Svelte or Angular wrapper yet. The core is and stays MIT.
+The core is and stays MIT.
 
 I'd particularly like to hear from anyone who has embedded a Gantt in a product and hit the limits
 of one of the existing libraries — I'd rather find out now which of my assumptions about what
@@ -128,7 +129,7 @@ hard part is CPM, cascade, working-calendar arithmetic and DST, none of which a 
 **"Is the licensing a bait-and-switch?"** — The core is MIT and stays MIT, critical path included.
 Pro is planned as a perpetual licence, not a subscription: the version you buy keeps working, with
 12 months of updates and an optional renewal. It allows use in SaaS products with no OEM surcharge.
-Nothing currently MIT will move behind the paywall, and the Svelte/Angular wrappers will be MIT too.
+Nothing currently MIT will move behind the paywall, the four wrappers included.
 
 **"Pre-1.0 — will you maintain it?"** — Point at the CI: unit, e2e, visual-regression, a11y, mobile
 and performance suites, plus the size budgets. Don't promise a roadmap date you can't hit.

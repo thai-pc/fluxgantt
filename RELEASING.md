@@ -20,8 +20,9 @@ your PR (with a changeset)  ->  master  ->  bot opens "chore: version packages" 
    consumes the changeset files, bumps versions, and writes each `CHANGELOG.md`. **It publishes
    nothing.**
 3. **Merging that PR is the release.** The same workflow then sees a versioned commit with no
-   pending changesets and runs `pnpm release` = `turbo run build && changeset publish`, which
-   publishes each changed package to npm and pushes a git tag per package.
+   pending changesets, packs every package whose version is not on npm yet
+   (`tooling/scripts/pack-unpublished.mjs`), publishes those tarballs from a separate job and pushes a
+   git tag per package.
 
 Reviewing the version PR before merging it is the whole point of the design: it is the last place
 to see exactly which versions are about to exist, and to read the changelog as a consumer will.
@@ -34,22 +35,16 @@ the repo is ever recreated:
 - [x] **The `@fluxgantt` npm org exists** and owns the scope (2026-09-24). Verify with
       `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/-/org/fluxgantt/user`
       — 200 means claimed, 404 means gone.
-- [ ] **A trusted publisher on npmjs.com for each published package** (`@fluxgantt/core`,
-      `/react`, `/vue`; package → Settings → Trusted publishing): GitHub Actions, user `thai-pc`,
-      repository `fluxgantt`, workflow `release.yml`, environment `npm` (see below), and
-      **allow `npm publish`**
-      (new configurations allow only staged publishing, and expire if nothing publishes within two
-      days). There is no npm token. Renaming `release.yml` breaks publishing until npmjs.com is
-      updated; a new package needs one manual first publish before it can have a publisher.
-- [x] **`@fluxgantt/mcp` trusted publisher** (added 2026-12-26; first published by hand, 0.1.0):
-      `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. 0.1.1 is the
-      first release through it, which validates the connection.
-- [x] **`@fluxgantt/svelte` trusted publisher** (added 2026-12-26; first published by hand, 0.1.0):
-      `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. 0.1.1 is the
-      first release through it, which validates the connection.
-- [x] **`@fluxgantt/angular` trusted publisher** (added 2026-12-26; first published by hand, 0.1.0):
-      `thai-pc/fluxgantt`, `release.yml`, environment `npm`, `npm publish` allowed. 0.1.1 is the
-      first release through it, which validates the connection.
+- [x] **A trusted publisher on npmjs.com for each published package** (`@fluxgantt/core`, `/react`,
+      `/vue`, `/svelte`, `/angular`, `/mcp`; package → Settings → Trusted publishing): GitHub Actions,
+      user `thai-pc`, repository `fluxgantt`, workflow `release.yml`, environment `npm` (see below), and
+      **allow `npm publish`**. There is no npm token. Renaming `release.yml` breaks publishing until
+      npmjs.com is updated.
+
+**Adding a package.** Publish its first version by hand (`pnpm pack`, then `npm publish <tarball>
+--access public` with 2FA), set publishing access to require 2FA and disallow bypass tokens, then add
+its trusted publisher. A new connection expires unless something publishes through it within two days,
+so follow it with a release.
 - [x] **Settings → Actions → General → "Workflows can create and approve pull requests"**, or
       `changesets/action` cannot open the version PR. Set via
       `gh api -X PUT repos/thai-pc/fluxgantt/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`
@@ -66,13 +61,12 @@ the repo is ever recreated:
 that has `id-token: write`, runs no checkout and installs nothing from the repo. That job runs in
 the GitHub environment `npm`.
 
-- [ ] **GitHub: Settings → Environments → `npm` → Deployment branches and tags: selected branches,
+- [x] **GitHub: Settings → Environments → `npm` → Deployment branches and tags: selected branches,
       `master` only.** No required reviewers unless every release should wait for a click.
-- [ ] **npm: environment `npm` on each package's trusted publisher.** A connection cannot be edited:
-      delete it and add it again, allowing `npm publish`. Do this only when a release is due within
-      two days, or the new connection expires unused.
+- [x] **npm: environment `npm` on each package's trusted publisher.** The provider and required fields
+      are fixed once a connection is created; to change them, delete it and add it again.
 
-Until the npm side names the environment, the restriction is not enforced by npm: a workflow called
+Without the environment on the npm side, npm does not enforce the restriction: a workflow called
 `release.yml` on another branch could still request a publishing token.
 
 ### A note on the bot's version PR
