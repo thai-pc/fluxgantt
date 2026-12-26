@@ -93,11 +93,25 @@ for (const entry of await readdir(resolve(repoRoot, 'packages'), { withFileTypes
     );
   }
 
+  // With `publishConfig.directory` (Angular) the consumer gets that directory, with the manifest
+  // the build writes into it: check the resolver targets and the changelog there.
+  const publishDir = pkg.publishConfig?.directory;
+  let published = pkg;
+  if (publishDir !== undefined) {
+    try {
+      published = JSON.parse(await readFile(resolve(repoRoot, dir, publishDir, 'package.json'), 'utf8'));
+      await access(resolve(repoRoot, dir, publishDir, 'CHANGELOG.md'));
+    } catch {
+      fail(`"${publishDir}/" lacks package.json or CHANGELOG.md — run \`pnpm build\` before this check`);
+      continue;
+    }
+  }
+
   // --- Is the package actually loadable? ---------------------------------------------------
   // Collect every path the resolver can be sent to, then assert each one exists on disk.
   const targets = new Set();
   for (const field of ['main', 'module', 'types']) {
-    if (typeof pkg[field] === 'string') targets.add(pkg[field]);
+    if (typeof published[field] === 'string') targets.add(published[field]);
   }
   const walkExports = (node) => {
     if (typeof node === 'string') {
@@ -107,13 +121,13 @@ for (const entry of await readdir(resolve(repoRoot, 'packages'), { withFileTypes
     }
     if (node && typeof node === 'object') for (const v of Object.values(node)) walkExports(v);
   };
-  walkExports(pkg.exports);
+  walkExports(published.exports);
 
   // An unbuilt package fails every one of these at once — eighteen identical lines that bury the
   // one fact worth reading. Say it once instead, and skip the per-target noise.
   let distMissing = false;
   try {
-    await access(resolve(repoRoot, dir, 'dist'));
+    await access(resolve(repoRoot, dir, publishDir ?? 'dist'));
   } catch {
     distMissing = true;
   }
@@ -127,7 +141,7 @@ for (const entry of await readdir(resolve(repoRoot, 'packages'), { withFileTypes
     for (const target of targets) {
       if (target.startsWith('#')) continue; // internal imports map, not a file
       try {
-        await access(resolve(repoRoot, dir, target));
+        await access(resolve(repoRoot, dir, publishDir ?? '.', target));
       } catch {
         fail(
           `"${target}" is referenced by exports/main/module/types but does not exist ` +

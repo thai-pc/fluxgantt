@@ -17,6 +17,14 @@ function typesOf(condition) {
   return condition.import?.types ?? condition.types;
 }
 
+function publishedManifest(pkgDir, pkg) {
+  const dir = pkg.publishConfig?.directory;
+  if (!dir) return pkg;
+  const path = join(pkgDir, dir, 'package.json');
+  if (!existsSync(path)) throw new Error(`${path} does not exist - run "pnpm build" first`);
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
 export function listEntries(root = repoRoot) {
   const entries = [];
   for (const dir of readdirSync(join(root, 'packages'), { withFileTypes: true })) {
@@ -25,8 +33,12 @@ export function listEntries(root = repoRoot) {
     const pkgPath = join(pkgDir, 'package.json');
     if (!existsSync(pkgPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-    if (pkg.private === true || !pkg.exports) continue;
-    for (const [key, condition] of Object.entries(pkg.exports)) {
+    if (pkg.private === true) continue;
+    // `publishConfig.directory` (Angular): the consumer gets that directory's manifest, which the
+    // build writes. Read its `exports`, or the package would silently escape the lock.
+    const published = publishedManifest(pkgDir, pkg);
+    if (!published.exports) continue;
+    for (const [key, condition] of Object.entries(published.exports)) {
       const types = typesOf(condition);
       if (!types) continue; // e.g. "./package.json"
       entries.push({
@@ -34,7 +46,7 @@ export function listEntries(root = repoRoot) {
         pkgDir,
         pkgPath,
         name: reportName(pkg.name.split('/').pop(), key),
-        dts: resolve(pkgDir, types),
+        dts: resolve(pkgDir, pkg.publishConfig?.directory ?? '.', types),
       });
     }
   }
