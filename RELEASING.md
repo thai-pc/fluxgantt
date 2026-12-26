@@ -81,6 +81,9 @@ gh api -X POST repos/thai-pc/fluxgantt/actions/runs/<run-id>/approve
 
 One approval per head commit — pushing a fixup to the bot branch needs another.
 
+`master` requires the CI checks (`build`, `e2e`, `stackblitz-examples`), so the version PR cannot
+be merged until its runs are approved and have passed.
+
 ### Registry propagation is not instant
 
 `npm view` and a direct `curl` to the registry returned **404 for several minutes** after a

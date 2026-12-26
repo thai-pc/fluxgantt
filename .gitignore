@@ -47,3 +47,6 @@ pnpm-debug.log*
 
 # svelte-package scratch output
 .svelte-kit/
+
+# Angular CLI cache
+.angular/
