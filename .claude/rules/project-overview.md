@@ -33,7 +33,7 @@ No pillar stands alone; the combination is the pitch:
 ## Roadmap
 - **Wave 1** — Core MIT MVP. **Shipped** (first npm release 2026-09-24). Original gate: 500+ stars / 1k+ weekly downloads / 200+ waitlist after 30 days.
 - **Wave 2** — Pro tier (MS Project XML, resource leveling, baselines, constraints, PDF branding, licence key + one-time checkout). Validate the price with refundable pre-orders before building.
-- **Growth channel (MIT)** — an MCP server plus `llms.txt`, so AI coding assistants can find and use FluxGantt.
+- **Growth channel (MIT)** — an MCP server plus `llms.txt`, so AI coding assistants can find and use FluxGantt. **Shipped** (`@fluxgantt/mcp` on npm since 2026-12-26).
 - **Sync adapter (Yjs)** — a binding the customer runs on their own backend; built **only on pre-sold demand**.
 
 ### Not committed / exploratory

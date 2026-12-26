@@ -83,7 +83,7 @@ Post this yourself in the first minutes; it is the thing people actually read.
 > It's MIT and stays MIT, critical path included. Resource leveling, baselines and MS Project import
 > are planned as a perpetual Pro licence that you can use in a SaaS product with no OEM surcharge.
 >
-> Honest caveats: it's pre-1.0, there's no Svelte or Angular wrapper yet, and if you need resource
+> Honest caveats: it's pre-1.0, the Svelte and Angular wrappers are brand new, and if you need resource
 > leveling today dhtmlx or Bryntum will serve you better. I'd genuinely rather hear that from you now
 > than discover it in six months.
 >
@@ -143,14 +143,14 @@ with the cascade → the CI size-budget check going green. End on the install co
 ## First-day replies to have ready
 
 **"How is this different from Frappe Gantt?"** — Critical path, all four dependency types, working
-calendar, TypeScript types, React/Vue wrappers, Canvas at scale. And say the other half: Frappe is
+calendar, TypeScript types, React/Vue/Svelte/Angular wrappers, Canvas at scale. And say the other half: Frappe is
 smaller, 14.9 KiB against <!--sz:editable.1-->22.1<!--/sz--> KiB. Link the comparison page.
 
 **"Why should I trust a pre-1.0 library?"** — Point at CI: unit, e2e, visual-regression, a11y, mobile
 and performance suites plus enforced size budgets, all public.
 
-**"Will the free version get crippled?"** — No. Everything MIT today stays MIT, and the Svelte and
-Angular wrappers will be MIT too. Pro adds resource leveling, baselines, constraints, MS Project XML
+**"Will the free version get crippled?"** — No. Everything MIT today stays MIT, all four wrappers
+included. Pro adds resource leveling, baselines, constraints, MS Project XML
 and PDF branding — features that do not exist in the free tier today and so cannot be taken out of
 it.
 

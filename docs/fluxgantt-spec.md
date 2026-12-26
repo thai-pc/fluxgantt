@@ -122,7 +122,7 @@ The remaining opportunity — where DHTMLX Community and Frappe are both weak �
 - **Framework-agnostic core** + first-class React/Vue/Svelte wrappers (DHTMLX Community has none).
 - Full dependency types (FS, SS, FF, SF) with correct cascade + Critical Path (CPM).
 - **Headless engine** that runs in Node/Workers (server-side scheduling, tests) — something dhtmlx's DOM-coupled architecture cannot do.
-- **AI via MCP server** (MIT, planned, see §3.2 & §9.4; was Wave 3 / Cloud before 2026-11): instead of bolting AI onto the UI, expose the Gantt as a tool for an AI agent (Claude) to plan/adjust the schedule — same direction as FluxDocs. This is a different kind of AI integration, not "an AI button" like every competitor.
+- **AI via MCP server** (MIT, shipped 2026-12, see §3.2 & §9.4; was Wave 3 / Cloud before 2026-11): instead of bolting AI onto the UI, expose the Gantt as a tool for an AI agent (Claude) to plan/adjust the schedule — same direction as FluxDocs. This is a different kind of AI integration, not "an AI button" like every competitor.
 
 Resource view/leveling, MS Project XML I/O, and baselines remain in the Pro tier as before.
 
@@ -238,9 +238,9 @@ Resource view/leveling, MS Project XML I/O, and baselines remain in the Pro tier
 - `@fluxgantt/react` — React 18+, hooks-first API
 - `@fluxgantt/vue` — Vue 3+, Composition API
 
-**Next (MIT core since the 2026-11 revision; previously Wave 2 / Pro, not yet built):**
-- `@fluxgantt/svelte` — Svelte 5+, runes-based
-- `@fluxgantt/angular` — Angular 17+, signals-based
+**Shipped 2026-12 (MIT core since the 2026-11 revision; previously Wave 2 / Pro):**
+- `@fluxgantt/svelte` — Svelte 5.29+, runes-based
+- `@fluxgantt/angular` — Angular 22, signals-based
 
 **Community-driven:**
 - `@fluxgantt/solid` — SolidJS
@@ -1556,9 +1556,9 @@ type ResourceId = string & { readonly __brand: 'ResourceId' }
 | `@fluxgantt/core` | Headless engine (Wave 1) |
 | `@fluxgantt/react` | React wrapper (Wave 1) |
 | `@fluxgantt/vue` | Vue wrapper (Wave 1) |
-| `@fluxgantt/svelte` | Svelte wrapper (MIT core since 2026-11; not yet built) |
-| `@fluxgantt/angular` | Angular wrapper (MIT core since 2026-11; not yet built) |
-| `@fluxgantt/mcp` | MCP server (MIT, planned, §9.4) |
+| `@fluxgantt/svelte` | Svelte wrapper (MIT core since 2026-11; shipped 2026-12) |
+| `@fluxgantt/angular` | Angular wrapper (MIT core since 2026-11; shipped 2026-12) |
+| `@fluxgantt/mcp` | MCP server (MIT, shipped 2026-12, §9.4) |
 | `@fluxgantt/ai` | AI scheduling features (not committed / exploratory since 2026-11) |
 | `@fluxgantt/msproject` | MS Project import/export (Pro) |
 | `@fluxgantt/cloud-sdk` | Cloud API client (not committed / exploratory since 2026-11) |
@@ -1644,8 +1644,8 @@ fluxgantt/
 │   │   │   └── index.ts
 │   │   └── package.json
 │   │
-│   ├── svelte/                     # @fluxgantt/svelte (MIT, not yet built)
-│   ├── angular/                    # @fluxgantt/angular (MIT, not yet built)
+│   ├── svelte/                     # @fluxgantt/svelte (MIT)
+│   ├── angular/                    # @fluxgantt/angular (MIT)
 │   ├── ai/                         # @fluxgantt/ai (exploratory)
 │   ├── msproject/                  # @fluxgantt/msproject (Pro)
 │   └── cloud-sdk/                  # @fluxgantt/cloud-sdk (exploratory)
@@ -2004,10 +2004,10 @@ Reference prices (list, read 2026-11-11/12): DHTMLX PRO from $799 perpetual; Bry
 | Critical path computation | ✓ | ✓ |
 | Headless engine (Node/Workers) | ✓ | ✓ |
 | React/Vue wrappers | ✓ | ✓ |
-| Svelte/Angular wrappers *(moved from Pro, 2026-11; not yet built)* | ✓ | ✓ |
+| Svelte/Angular wrappers *(moved from Pro, 2026-11; shipped 2026-12)* | ✓ | ✓ |
 | Basic/custom grid columns *(moved from Pro, 2026-11; read-only columns built on SVG and Canvas, `@fluxgantt/core/grid` `@beta`; resizing, cell navigation and inline editing are later PRs)* | ✓ | ✓ |
 | Export PNG/SVG/JSON/CSV | ✓ | ✓ |
-| MCP server + `llms.txt` *(planned, §9.4)* | ✓ | ✓ |
+| MCP server + `llms.txt` *(shipped 2026-12, §9.4)* | ✓ | ✓ |
 | Resource view | – | ✓ |
 | Resource leveling | – | ✓ |
 | Baselines | – | ✓ |
@@ -2437,8 +2437,8 @@ function earliestStartFromPred(
 | Headless / server-side | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | React wrapper | ✓ | ✓ | ~ | ✓ | ✗ | ✗ |
 | Vue wrapper | ✓ | ✓ | ~ | ✓ | ✗ | ✗ |
-| Svelte wrapper | ✓* | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Angular wrapper | ✓* | ✓ | ~ | ✓ | ✗ | ✗ |
+| Svelte wrapper | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Angular wrapper | ✓ | ✓ | ~ | ✓ | ✗ | ✗ |
 | All 4 dependency types | ✓ | ✓ | ✓ | ✓ | ✗ (FS only) | ✗ |
 | Critical path | ✓ (MIT) | ✓ | ✗ (PRO only) | ✓ (Enterprise) | ✗ | ✗ |
 | Resource view | ✓** | ✓ | ✗ | ✓ | ✗ | ✗ |
@@ -2447,7 +2447,7 @@ function earliestStartFromPred(
 | MS Project XML import | ✓** | ✓ | ~ | ✓ | ✗ | ✗ |
 | Export PDF | ✓** | ✓ | ✗ | ✓ | ~ | ✗ |
 | AI auto-schedule † | ✓*** | ~ | ✗ | ~ | ✗ | ✗ |
-| AI agent via MCP server | ✓* | ✗ | ✗ | ✗ | ✗ | ✗ |
+| AI agent via MCP server | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | AI risk forecaster | ✓*** | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Real-time multiplayer | ✓*** | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Modern UI (2026) | ✓ | ~ | ~ | ✓ | ~ | ✗ |
@@ -2456,7 +2456,7 @@ function earliestStartFromPred(
 | Actively maintained | ✓ | ✓ | ✓ | ✓ | ~ | ✗ |
 
 **Legend:**
-`✓` = Yes · `✓*` = Planned, MIT core (2026-11; previously "Wave 2 (Pro tier)" for the wrappers and "Cloud tier" for MCP) · `✓**` = Yes, Pro tier (planned) · `✓***` = Not committed / exploratory (was Cloud tier) · `✗` = No · `~` = Partial / limited
+`✓` = Yes · `✓**` = Yes, Pro tier (planned) · `✓***` = Not committed / exploratory (was Cloud tier) · `✗` = No · `~` = Partial / limited
 
 **2026-11 corrections:** the dhtmlx Community critical-path cell previously read ✓; DHTMLX 10 keeps critical path, auto-scheduling and resource planning in PRO ([DHTMLX Gantt 10.0](https://dhtmlx.com/blog/dhtmlx-gantt-10-0/)). The "Bryntum Gantt" column is the commercial product; **Bryntum 8 Community** (MIT, 2026-11-03) keeps critical path, baselines, MS Project import and PDF export in Enterprise ([Bryntum changelog](https://bryntum.com/products/gantt/changelog/)). **SVAR Gantt** (MIT core, PRO from $749, React/Svelte/Vue, ~101 KB gzip per bundlephobia) keeps CPM in PRO and is not given a column because its other cells have not been verified. Prices: [DHTMLX licensing](https://dhtmlx.com/docs/products/dhtmlxGantt/#licensing), [Bryntum store](https://bryntum.com/store/gantt/), read 2026-11-11/12. Frappe and jsGantt remain in the table for continuity but are no longer the benchmark.
 
