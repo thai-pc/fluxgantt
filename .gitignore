@@ -50,3 +50,6 @@ pnpm-debug.log*
 
 # Angular CLI cache
 .angular/
+
+# graphify knowledge-graph output
+graphify-out/
