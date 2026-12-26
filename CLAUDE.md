@@ -33,10 +33,10 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
 
    | Fixture | Tier | Measured (B / KiB) | Limit |
    |---|---|---|---|
-   | `createGantt()` only (hello world) | **hard** | 9271 / 9.05 | 9.25 KiB |
-   | `+ withRender + withInteraction` | **hard** | 22642 / 22.11 | 22.25 KiB |
-   | kitchen sink (io + render + interaction) | **hard** | 27566 / 26.92 | 27 KiB |
-   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40721 / 39.77 | 41.5 KiB |
+   | `createGantt()` only (hello world) | **hard** | 9447 / 9.23 | 9.25 KiB |
+   | `+ withRender + withInteraction` | **hard** | 22862 / 22.33 | 22.5 KiB |
+   | kitchen sink (io + render + interaction) | **hard** | 27780 / 27.13 | 27.25 KiB |
+   | everything composed (every mixin, `size-limit/everything.js`) | **hard (4th)** | 40914 / 39.96 | 41.5 KiB |
    | `+ withIo` | soft | 14607 / 14.26 | 14 KiB |
    | `+ withRender` | soft | 17034 / 16.63 | 15 KiB |
    | `+ withRender + withTheme` | soft | 17730 / 17.31 | 16 KiB |
@@ -58,12 +58,14 @@ The API report is the lock and the TSDoc tag decides the tier (stable, `@beta`, 
 
    Decision log: 2026-12-23 (owner decision): hello world raised 8.5 -> 9.25 KiB (9472 B), "Base + withRender + withInteraction" 21.5 -> 22.25 KiB (22784 B), kitchen sink 26.25 -> 27 KiB (27648 B). Reason: security (a few huge lags or dates centuries apart froze the page: working-hour arithmetic walked one day at a time). Skipping whole weeks moves the closed form that only the conflict detector had into `working-calendar.ts`. Measured 8560 -> 9246, 21855 -> 22566, 26783 -> 27425 and everything 40361 -> 40496 (gzip bytes), leaving 226 / 218 / 223 B; the everything limit is unchanged.
 
+   Decision log: 2026-12-27 (owner decision): task constraints moved from Pro to the MIT core, and "Base + withRender + withInteraction" raised 22.25 -> 22.5 KiB (23040 B), kitchen sink 27 -> 27.25 KiB (27904 B). Reason: a feature (`task.constraint` was accepted and ignored). Measured 9271 -> 9447, 22642 -> 22862, 27566 -> 27780 and everything 40721 -> 40914 (gzip bytes), leaving 25 / 178 / 124 B; the hello world and everything limits are unchanged. The headline table above was re-measured for this change; the soft rows were not.
+
    Decision log: 2026-11 re-base: 9 / 19.5 / 24 KiB -> 8.25 / 21.25 / 26.25 KiB (hello world was tightened, the other two loosened). Arithmetic: 7526 B x 1.10 = 8279 B -> 8.25 KiB (8448 B, +12.2%); 19616 B x 1.10 = 21578 B -> 21.25 KiB (21760 B, +10.9%); 24421 B x 1.10 = 26863 B -> 26.25 KiB (26880 B, +10.1%).
 
    **Headline sizes EXCLUDE the Temporal polyfill.** Core reads `globalThis.Temporal` and bundles no polyfill. Runtimes without native Temporal need `@js-temporal/polyfill` (peer dependency, optional at runtime): Node 22/24 and older browsers (checked 2026-11-12: Playwright Chromium 153, Firefox 155 and WebKit 26.6 all expose `Temporal` natively, Node 24.21 does not; re-check before each release). The polyfill is ~45.8 KiB gzip (46,863 B: `@js-temporal/polyfill@0.5.1` plus its `jsbi` dependency, esbuild-minified ESM, gzip -9), so on such a runtime the ~9 KiB hello world is ~55 KiB in total, and an editable chart ~68 KiB. Any size claim in the README, docs or launch copy must say "excluding the Temporal polyfill" and give that figure. The competitor figures (dhtmlx, Frappe) do not need a polyfill.
 
    History, the measured lever passes and the lessons (including the template-literal CSS trap) are in `.claude/rules/size-history.md`; read it before trying to shave bytes.
-6. **Tier-gate correctly** — MIT core keeps critical path, all wrappers (React/Vue/Svelte/Angular) and basic/custom grid columns. Pro (perpetual, planned, not yet on sale) = resources/leveling, baselines, constraints, MS Project XML, PDF branding. No watermark. Don't cram Pro code into `core`. The hosted Cloud tier (multiplayer/AI auto-schedule) is **not committed** since the 2026-11 strategy revision — see `.claude/rules/project-overview.md`.
+6. **Tier-gate correctly** — MIT core keeps critical path, all wrappers (React/Vue/Svelte/Angular) and basic/custom grid columns. Pro (perpetual, planned, not yet on sale) = resources/leveling, baselines, MS Project XML, PDF branding. No watermark. Don't cram Pro code into `core`. The hosted Cloud tier (multiplayer/AI auto-schedule) is **not committed** since the 2026-11 strategy revision — see `.claude/rules/project-overview.md`.
 7. **Every new feature ships with tests.** See `.claude/rules/testing.md`.
 8. **Security**: validate every external input (file import, share link, API). See `.claude/rules/security.md`.
 9. **Language**: chat with the user in **Vietnamese**; but **all code, comments, identifiers, docs, commit messages, and PRs are written in English** (professional international OSS standard). Don't back-translate old files unless asked.
