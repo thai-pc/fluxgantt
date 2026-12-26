@@ -68,7 +68,8 @@ export type DependencyType =
 export type TaskKind = 'task' | 'summary' | 'milestone' | 'project';
 
 /**
- * A scheduling constraint on a task, discriminated by `kind`.
+ * A scheduling constraint on a task, discriminated by `kind`. It affects the critical path and the
+ * cascade, not the authored dates; `alap` is not applied.
  *
  * @beta
  */

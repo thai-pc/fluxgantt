@@ -88,9 +88,14 @@ describe('edits CPM cannot see', () => {
     ['priority', { priority: 1 }],
     ['type', { type: 'milestone' }],
     ['parent', { parent: id('b') }],
-    ['constraint', { constraint: { kind: 'must-start-on', date: '2026-04-01' } }],
     ['an identical start string', { start: '2026-03-02T09:00' }],
   ];
+  it('a changed constraint recomputes (it moves the critical path)', () => {
+    const gantt = mounted();
+    gantt.updateTask(id('a'), { constraint: { kind: 'must-start-on', date: '2026-04-01' } });
+    expect(calls()).toBe(1);
+  });
+
   it.each(patches)('%s: repaints without recomputing', (_label, patch) => {
     const gantt = mounted();
     const computed = vi.fn();

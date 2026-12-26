@@ -19,7 +19,9 @@ Packages on npm: `@fluxgantt/core`, `@fluxgantt/react` (React 18.2+ / 19), `@flu
 - Default calendar: Monday to Friday, 09:00-17:00, UTC (`DEFAULT_CALENDAR`, `GanttConfig.calendar`).
 - Dependency types are `'FS' | 'SS' | 'FF' | 'SF'`. A link that would create a cycle throws.
 - `GanttConfig.schedulingMode` defaults to `'manual'`; `'auto'` pushes successors on schedule edits.
-- `Task.constraint` is stored but not applied by the MIT critical path.
+- `Task.constraint` affects the critical path and the `'auto'` cascade, not the painted dates:
+  `must-*` pins a task, `*-no-earlier-than` delays it, `*-no-later-than` shows as negative slack.
+  `alap` is not applied.
 - `mount()`, export/import and conflict detection do not exist on a bare instance: apply the mixin.
 
 ## Headless example
@@ -90,7 +92,7 @@ with `withRender` + `withInteraction` about 22 KiB. Where Temporal is not native
 
 ## Not included
 
-Resource leveling, baselines, constraint scheduling, MS Project XML and PDF export are not available
+Resource leveling, baselines, MS Project XML and PDF export are not available
 (a paid Pro tier is planned, not on sale). There is no hosted service.
 
 ## Links
