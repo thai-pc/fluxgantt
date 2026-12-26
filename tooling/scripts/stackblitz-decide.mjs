@@ -36,7 +36,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const PACKAGES = ['core', 'react', 'vue'];
+export const PACKAGES = ['core', 'react', 'vue', 'svelte', 'angular'];
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 

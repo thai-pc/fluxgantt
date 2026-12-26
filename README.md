@@ -190,7 +190,7 @@ Requirements: Node >= 22.19 (see `.nvmrc` for the exact pinned version), pnpm 10
   `pnpm --filter <name> dev`; the catalogue is on the docs site's
   [examples page](https://fluxgantt.thai-pc.com/docs/examples).
   Open on StackBlitz, built from the latest npm release:
-  [vanilla](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vanilla?file=src%2Fmain.ts&title=FluxGantt%20vanilla) · [React](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/react?file=src%2FApp.tsx&title=FluxGantt%20React) · [Vue](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vue?file=src%2FApp.vue&title=FluxGantt%20Vue) · [headless](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/headless?file=index.mjs&title=FluxGantt%20headless).
+  [vanilla](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vanilla?file=src%2Fmain.ts&title=FluxGantt%20vanilla) · [React](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/react?file=src%2FApp.tsx&title=FluxGantt%20React) · [Vue](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/vue?file=src%2FApp.vue&title=FluxGantt%20Vue) · [Svelte](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/svelte?file=src%2FApp.svelte&title=FluxGantt%20Svelte) · [Angular](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/angular?file=src%2Fapp.ts&title=FluxGantt%20Angular) · [headless](https://stackblitz.com/github/thai-pc/fluxgantt/tree/stackblitz/headless?file=index.mjs&title=FluxGantt%20headless).
 - **Comparison** vs dhtmlx, Bryntum, SVAR and Frappe —
   [https://fluxgantt.thai-pc.com/docs/comparison](https://fluxgantt.thai-pc.com/docs/comparison)
 

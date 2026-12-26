@@ -13,7 +13,7 @@
 //   - the top level is exactly ALLOWED_TOP_LEVEL, each with the expected kind
 //   - names are plain (letters, digits, `._@-`), so no control characters or odd encodings
 //   - bounded: at most MAX_FILES files and MAX_BYTES bytes in total
-//   - the stamp is a JSON object with exactly { sourceSha, core, react, vue }, well-formed, and,
+//   - the stamp is a JSON object with exactly { sourceSha, core, react, vue, svelte, angular }, well-formed, and,
 //     when `--expect-*` is given, equal to what the generate job reported
 //
 // Deliberately self-contained (no imports from the generator) so the push job can sparse-check-out
@@ -21,7 +21,7 @@
 // the generator's MANIFEST.
 //
 // Usage: node tooling/scripts/validate-stackblitz-artifact.mjs <dir>
-//          [--expect-sha <sha>] [--expect-core <v>] [--expect-react <v>] [--expect-vue <v>]
+//          [--expect-sha <sha>] [--expect-<package> <v>]
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,8 +29,10 @@ import { pathToFileURL } from 'node:url';
 export const STAMP = '.stackblitz-stamp.json';
 /** name -> 'dir' | 'file'. Mirrors build-stackblitz-examples.mjs MANIFEST dirs + root files. */
 export const ALLOWED_TOP_LEVEL = {
+  angular: 'dir',
   headless: 'dir',
   react: 'dir',
+  svelte: 'dir',
   vanilla: 'dir',
   vue: 'dir',
   'README.md': 'file',
@@ -38,6 +40,7 @@ export const ALLOWED_TOP_LEVEL = {
 };
 export const MAX_FILES = 500;
 export const MAX_BYTES = 5 * 1024 * 1024;
+const PACKAGES = ['core', 'react', 'vue', 'svelte', 'angular'];
 const NAME_RE = /^[A-Za-z0-9._@-]+$/;
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const SHA_RE = /^[0-9a-f]{40}$/;
@@ -47,7 +50,7 @@ const kindOf = (st) =>
 
 /**
  * @param {string} dir
- * @param {{ sha?: string, core?: string, react?: string, vue?: string }} [expect]
+ * @param {{ sha?: string } & Record<string, string | undefined>} [expect]
  * @returns {string[]} problems (empty = valid)
  */
 export function validateArtifact(dir, expect = {}) {
@@ -111,12 +114,12 @@ function checkStamp(file, expect) {
   if (stamp === null || typeof stamp !== 'object' || Array.isArray(stamp)) return [`${STAMP}: not a JSON object`];
   const problems = [];
   const keys = Object.keys(stamp).sort().join(',');
-  if (keys !== 'core,react,sourceSha,vue') problems.push(`${STAMP}: keys must be exactly sourceSha, core, react, vue (got ${keys})`);
+  if (keys !== [...PACKAGES, 'sourceSha'].sort().join(',')) problems.push(`${STAMP}: keys must be exactly sourceSha, ${PACKAGES.join(', ')} (got ${keys})`);
   if (typeof stamp.sourceSha !== 'string' || !SHA_RE.test(stamp.sourceSha)) problems.push(`${STAMP}: malformed sourceSha`);
-  for (const p of ['core', 'react', 'vue']) {
+  for (const p of PACKAGES) {
     if (typeof stamp[p] !== 'string' || !VERSION_RE.test(stamp[p])) problems.push(`${STAMP}: malformed ${p} version`);
   }
-  const expected = { sourceSha: expect.sha, core: expect.core, react: expect.react, vue: expect.vue };
+  const expected = { sourceSha: expect.sha, ...Object.fromEntries(PACKAGES.map((p) => [p, expect[p]])) };
   for (const [k, v] of Object.entries(expected)) {
     if (v !== undefined && stamp[k] !== v) problems.push(`${STAMP}: ${k} is ${JSON.stringify(stamp[k])}, expected ${JSON.stringify(v)}`);
   }
@@ -125,7 +128,7 @@ function checkStamp(file, expect) {
 
 export function parseArgs(argv) {
   const opts = { expect: {} };
-  const flags = { '--expect-sha': 'sha', '--expect-core': 'core', '--expect-react': 'react', '--expect-vue': 'vue' };
+  const flags = Object.fromEntries(['sha', ...PACKAGES].map((k) => [`--expect-${k}`, k]));
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (Object.hasOwn(flags, arg)) {
@@ -139,7 +142,7 @@ export function parseArgs(argv) {
       throw new Error(`unknown argument ${JSON.stringify(arg)}`);
     }
   }
-  if (opts.dir === undefined) throw new Error('usage: <dir> [--expect-sha <sha>] [--expect-core|react|vue <version>]');
+  if (opts.dir === undefined) throw new Error('usage: <dir> [--expect-sha <sha>] [--expect-<package> <version>]');
   return opts;
 }
 

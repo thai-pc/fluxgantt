@@ -241,8 +241,8 @@ describe('verify-stackblitz-examples error paths (no network: zero-dependency fa
 
   test('fails when --only matches nothing', async () => {
     const out = await fakeOutput('react', {});
-    const res = run([out, '--work', await freshWork(), '--only', 'svelte']);
+    const res = run([out, '--work', await freshWork(), '--only', 'solid']);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /no example matched --only svelte/);
+    assert.match(res.stderr, /no example matched --only solid/);
   });
 });
