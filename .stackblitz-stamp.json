@@ -1,0 +1,8 @@
+{
+  "sourceSha": "82b62f9a8ce1e85fa4edd422b8366c1f4d0bd6e5",
+  "core": "0.16.0",
+  "react": "0.7.10",
+  "vue": "0.8.2",
+  "svelte": "0.1.2",
+  "angular": "0.1.2"
+}
