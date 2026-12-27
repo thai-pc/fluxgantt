@@ -1,5 +1,13 @@
 # @fluxgantt/mcp
 
+## 0.1.2
+
+### Patch Changes
+
+- f3a572b: The `compute_critical_path` tool description now says that dated task constraints are applied.
+- Updated dependencies [f3a572b]
+  - @fluxgantt/core@0.16.0
+
 ## 0.1.1
 
 ### Patch Changes
