@@ -1,5 +1,12 @@
 # @fluxgantt/svelte
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [f3a572b]
+  - @fluxgantt/core@0.16.0
+
 ## 0.1.1
 
 ### Patch Changes
