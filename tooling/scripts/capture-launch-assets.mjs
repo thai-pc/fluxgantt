@@ -276,7 +276,7 @@ const sizeBars = (sz) => {
   const max = COMPETITORS.dhtmlx, W = 660;
   return `<div style="background:#fafafa;height:100%;padding:56px 70px;color:#18181b">
     <div style="font-size:38px;font-weight:700;letter-spacing:-.02em">You download only what you compose</div>
-    <div style="font-size:19px;color:#6b6b73;margin:8px 0 40px">Gzip size in KiB, each library's required stylesheet included.</div>
+    <div style="font-size:19px;color:#6b6b73;margin:8px 0 40px">Gzip size in KiB, each library's required stylesheet included. FluxGantt excludes the Temporal polyfill (~45.8 KiB).</div>
     ${rows.map(([n, v, c]) => `<div style="display:flex;align-items:center;margin:22px 0">
       <div style="flex:none;width:400px;font-size:19px;font-weight:${c === '#6366f1' ? 600 : 500}">${n}</div>
       <div style="height:38px;width:${Math.max(3, (v / max) * W)}px;background:${c};border-radius:5px"></div>

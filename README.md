@@ -120,14 +120,14 @@ hard budgets that fail CI; the others are tracked report-only:
 
 | What you compose | gzip |
 |---|---|
-| `createGantt()` — headless engine only | **<!--sz:hello.2-->9.05<!--/sz--> KiB** |
-| `+ withIo` | <!--sz:io.2-->14.26<!--/sz--> KiB |
-| `+ withRender` — a painted chart | <!--sz:render.2-->16.63<!--/sz--> KiB |
-| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.11<!--/sz--> KiB** |
-| `+ withRender + withTheme` | <!--sz:theme.2-->17.31<!--/sz--> KiB |
-| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.57<!--/sz--> KiB |
-| `+ withIo + withRender + withInteraction` | <!--sz:kitchen.2-->26.92<!--/sz--> KiB |
-| Every mixin composed (incl. grid and grid editing) | <!--sz:everything.2-->39.77<!--/sz--> KiB |
+| `createGantt()` — headless engine only | **<!--sz:hello.2-->9.23<!--/sz--> KiB** |
+| `+ withIo` | <!--sz:io.2-->14.43<!--/sz--> KiB |
+| `+ withRender` — a painted chart | <!--sz:render.2-->16.84<!--/sz--> KiB |
+| `+ withRender + withInteraction` — a fully editable chart | **<!--sz:editable.2-->22.33<!--/sz--> KiB** |
+| `+ withRender + withTheme` | <!--sz:theme.2-->17.52<!--/sz--> KiB |
+| `+ withRender + withInteraction + withResponsive` | <!--sz:responsive.2-->23.78<!--/sz--> KiB |
+| `+ withIo + withRender + withInteraction` | <!--sz:kitchen.2-->27.13<!--/sz--> KiB |
+| Every mixin composed (incl. grid and grid editing) | <!--sz:everything.2-->39.96<!--/sz--> KiB |
 
 **These figures exclude the Temporal polyfill.** Core reads `globalThis.Temporal` and ships no
 polyfill. Runtimes without native Temporal (Node 22/24, older browsers) need `@js-temporal/polyfill`, about **45.8 KiB gzip**
