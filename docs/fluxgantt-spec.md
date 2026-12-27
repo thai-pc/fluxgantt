@@ -30,7 +30,7 @@ The product is part of the Flux family (alongside FluxFiles — a file manager),
 **Monetization (revised 2026-11):**
 
 - **Core (MIT, free)** — full Gantt rendering, dependencies, hierarchy, critical path, all framework wrappers, basic/custom grid columns
-- **Pro (perpetual, planned, not yet on sale)** — resource view + leveling, baselines, constraints, MS Project I/O, PDF branding; SaaS use allowed with no OEM surcharge
+- **Pro (perpetual, planned, not yet on sale)** — resource view + leveling, baselines, MS Project I/O, PDF branding; SaaS use allowed with no OEM surcharge
 - ~~**Cloud (subscription)** — hosted multiplayer, AI auto-scheduling, integrations~~ — not committed / exploratory since 2026-11
 
 The primary audience is the **developer** embedding a Gantt into their web app, not the direct end user — this orientation drives every decision from API design to pricing.
@@ -76,7 +76,7 @@ The product is part of the Flux family of modern web tools, alongside FluxFiles 
 Monetization (revised 2026-11, see §14):
 
 - **Core (MIT, free):** Full Gantt rendering, dependencies, hierarchy, critical path, all framework wrappers, basic/custom grid columns
-- **Pro (perpetual, planned, not yet on sale):** Resource view + leveling, baselines, constraints, MS Project I/O, PDF branding; SaaS use allowed
+- **Pro (perpetual, planned, not yet on sale):** Resource view + leveling, baselines, MS Project I/O, PDF branding; SaaS use allowed
 - **Cloud (subscription):** not committed / exploratory; replaced on the roadmap by an MIT MCP server + `llms.txt` and an on-demand Yjs sync adapter
 
 The product targets developers embedding Gantt features into their own web apps, not direct end users. This orientation drives every decision, from API design to the pricing model.
@@ -1378,7 +1378,7 @@ handle needs `r: 22`, large enough to swallow the bar it anchors to.
 - Capture a baseline (snapshot)
 - Multi-baseline comparison
 - Visual diff (planned vs actual)
-- Task constraints (must-start-on, ASAP, ALAP, etc.)
+- ~~Task constraints~~ — moved to MIT core (2026-12-27); `alap` is not applied yet
 - ~~Custom columns in the task list~~ — moved to MIT core (2026-11): DHTMLX Community and SVAR MIT already ship grid columns
 - Advanced filters
 
@@ -2012,7 +2012,7 @@ Reference prices (list, read 2026-11-11/12): DHTMLX PRO from $799 perpetual; Bry
 | Resource view | – | ✓ |
 | Resource leveling | – | ✓ |
 | Baselines | – | ✓ |
-| Task constraints | – | ✓ |
+| Task constraints | ✓ | ✓ |
 | MS Project XML I/O | – | ✓ |
 | Export PDF with branding | – | ✓ |
 | Use in SaaS products (no OEM surcharge) | ✓ (MIT) | ✓ |

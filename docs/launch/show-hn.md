@@ -88,7 +88,7 @@ import-export, and React, Vue, Svelte and Angular wrappers (the last two are new
 needs Angular 22). There is also an MCP server, so an AI assistant can drive the engine. Canvas takes
 over from SVG automatically above 2,000 tasks.
 
-What it doesn't: resource leveling, baselines, task constraints and MS Project XML are planned for a
+What it doesn't: resource leveling, baselines and MS Project XML are planned for a
 paid Pro tier (a perpetual licence that allows SaaS use; planned, not on sale) — worth saying
 plainly, since dhtmlx Community offers MS Project import and export for free today, through DHTMLX's online
 service.

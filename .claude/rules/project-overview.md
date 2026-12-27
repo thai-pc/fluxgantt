@@ -24,15 +24,15 @@ No pillar stands alone; the combination is the pitch:
 ## Tiers
 | Tier | Price | Includes |
 |---|---|---|
-| **Core (MIT, free)** | $0 | Full rendering, dependencies (FS/SS/FF/SF), hierarchy, critical path, React/Vue **and Svelte/Angular** wrappers, **basic/custom grid columns**, export PNG/SVG/JSON/CSV |
-| **Pro (perpetual)** | ~$600–800/dev — **planned, not yet on sale** | Resource view + leveling, baselines, task constraints, MS Project XML I/O, PDF branding. 12 months of updates; optional paid renewal at ~50–70%. **Licence allows use in SaaS products, no OEM surcharge.** |
+| **Core (MIT, free)** | $0 | Full rendering, dependencies (FS/SS/FF/SF), hierarchy, critical path, React/Vue **and Svelte/Angular** wrappers, **basic/custom grid columns**, **task constraints** (all dated kinds; `alap` not applied yet), export PNG/SVG/JSON/CSV |
+| **Pro (perpetual)** | ~$600–800/dev — **planned, not yet on sale** | Resource view + leveling, baselines, MS Project XML I/O, PDF branding. 12 months of updates; optional paid renewal at ~50–70%. **Licence allows use in SaaS products, no OEM surcharge.** |
 
 - No watermark, ever (an MIT core cannot enforce one, and none exists).
 - Wrappers are distribution, not product: they stay MIT.
 
 ## Roadmap
 - **Wave 1** — Core MIT MVP. **Shipped** (first npm release 2026-09-24). Original gate: 500+ stars / 1k+ weekly downloads / 200+ waitlist after 30 days.
-- **Wave 2** — Pro tier (MS Project XML, resource leveling, baselines, constraints, PDF branding, licence key + one-time checkout). Validate the price with refundable pre-orders before building.
+- **Wave 2** — Pro tier (MS Project XML, resource leveling, baselines, PDF branding, licence key + one-time checkout). Validate the price with refundable pre-orders before building.
 - **Growth channel (MIT)** — an MCP server plus `llms.txt`, so AI coding assistants can find and use FluxGantt. **Shipped** (`@fluxgantt/mcp` on npm since 2026-12-26).
 - **Sync adapter (Yjs)** — a binding the customer runs on their own backend; built **only on pre-sold demand**.
 

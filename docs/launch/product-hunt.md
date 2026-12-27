@@ -150,7 +150,7 @@ smaller, 15.9 KiB against <!--sz:editable.1-->22.1<!--/sz--> KiB. Link the compa
 and performance suites plus enforced size budgets, all public.
 
 **"Will the free version get crippled?"** — No. Everything MIT today stays MIT, all four wrappers
-included. Pro adds resource leveling, baselines, constraints, MS Project XML
+included. Pro adds resource leveling, baselines, MS Project XML
 and PDF branding — features that do not exist in the free tier today and so cannot be taken out of
 it.
 

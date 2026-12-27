@@ -376,7 +376,10 @@ function renderInput(internal: GanttInternal, memo: RenderMemo, track: boolean):
             tasks.length,
             memo.n,
             depsRevision,
-            ...tasks.flatMap((t) => [t.id, at(t.start), at(t.end), t.duration, t.progress >= 1]),
+            ...tasks.flatMap((t) => {
+              const c = t.constraint as { kind: string; date?: DateInput } | undefined;
+              return [t.id, at(t.start), at(t.end), t.duration, t.progress >= 1, c?.kind, c?.date && at(c.date)];
+            }),
           ];
     if (key.some((v, i) => v !== memo.key[i])) {
       memo.key = key;

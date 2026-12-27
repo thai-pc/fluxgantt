@@ -1,10 +1,8 @@
 // Critical Path Method (CPM) — compute layer (spec §13.1, §20 Appendix B).
 // Headless, pure function: no DOM, no framework, never mutates its inputs.
 //
-// Core v1 schedules pure ASAP (predecessor-driven early start). `task.constraint` is
-// INERT here — it is never read in this file. Constraint resolution (must-start-on,
-// SNET/SNLT/FNET/FNLT, alap) is a Pro-tier feature; the only extension point Core
-// exposes is `ComputeCriticalPathOptions.resolveConstraint` (see NOTE in Appendix B).
+// Schedules ASAP, then applies the dated `task.constraint` kinds (`compute/constraints.ts`).
+// `ComputeCriticalPathOptions.resolveConstraint` replaces those built-in rules.
 //
 // The FS/SS/FF/SF earliest-start formulas, topological sort, and validation/comparison
 // helpers are shared with `compute/cascade.ts` via `compute/dependency-math.ts`
@@ -22,6 +20,7 @@ import {
   earlierOf,
   earliestStartFromPredecessor,
 } from './dependency-math.js';
+import { constrainedStart, constrainedFinish } from './constraints.js';
 import type {
   CriticalPathResult,
   Dependency,
@@ -39,10 +38,9 @@ const CALLER_NAME = 'computeCriticalPath';
 export { MAX_CPM_HOURS, CyclicDependencyError };
 
 /**
- * Pro plug-in point: receives the ASAP-computed early start (from predecessors, or
- * `task.start` normalized for a root task) and returns the constrained early start to
- * use instead. Core does NOT supply an implementation — `options.resolveConstraint`
- * left `undefined` (the default) means pure ASAP, every `task.constraint` inert.
+ * Replaces the built-in constraint rules: receives the ASAP-computed early start (from
+ * predecessors, or `task.start` normalized for a root task) and returns the early start to use.
+ * With a resolver, the built-in late-finish ceilings are not applied either.
  *
  * @beta
  */
@@ -138,7 +136,7 @@ export function computeCriticalPath(
 
     const finalEs = resolveConstraint
       ? resolveConstraint(task, candidateEs, { calendar, taskDuration })
-      : candidateEs;
+      : constrainedStart(task, candidateEs, taskDuration, calendar);
 
     es.set(id, finalEs);
     ef.set(id, addWorkingHours(finalEs, taskDuration, calendar));
@@ -158,11 +156,14 @@ export function computeCriticalPath(
     const succs = successors.get(id) ?? [];
     // Capped at projectEnd: an SS/SF successor bounds the predecessor's START, so on its own it
     // would allow a finish after the project ends.
-    const finalLf = succs
+    let finalLf = succs
       .map((dep) =>
         latestFinishFromSucc(predDuration, dep.to, ls, lf, dep.type, dep.lag ?? 0, calendar),
       )
       .reduce(earlierOf, projectEnd);
+    if (!resolveConstraint) {
+      finalLf = constrainedFinish(taskById.get(id)!, finalLf, ef.get(id)!, predDuration, calendar);
+    }
 
     lf.set(id, finalLf);
     ls.set(id, subtractWorkingHours(finalLf, predDuration, calendar));

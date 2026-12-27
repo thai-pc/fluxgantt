@@ -152,7 +152,7 @@ the docs site's [comparison page](https://fluxgantt.thai-pc.com/docs/comparison)
 | Tier | Price | Includes |
 |---|---|---|
 | **Core** (MIT) | Free | Rendering, dependencies (FS/SS/FF/SF), hierarchy, critical path, React/Vue/Svelte/Angular, export PNG/SVG/JSON/CSV |
-| **Pro** (perpetual) | About $600–800/dev, **planned, not yet on sale** | Resource view + leveling, baselines, constraints, MS Project XML I/O, PDF branding. 12 months of updates, optional renewal. Use in SaaS products allowed, no OEM surcharge |
+| **Pro** (perpetual) | About $600–800/dev, **planned, not yet on sale** | Resource view + leveling, baselines, MS Project XML I/O, PDF branding. 12 months of updates, optional renewal. Use in SaaS products allowed, no OEM surcharge |
 
 Only the **Core** tier exists today. There is no hosted Cloud plan on the roadmap.
 

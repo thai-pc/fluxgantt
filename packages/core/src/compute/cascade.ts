@@ -4,8 +4,8 @@
 // Given the FULL current task/dependency set — where the caller's `changedTaskIds` task(s)
 // already reflect their NEW, already-committed start/end — computes which transitive
 // successors must shift LATER to keep their FS/SS/FF/SF (+lag) relationship satisfied, and
-// their new start/end (duration-preserving). Never pulls a successor earlier. `task.constraint`
-// is INERT here (spec-cascade.md §2, resolution #4), consistent with `computeCriticalPath`.
+// their new start/end (duration-preserving). Never pulls a successor earlier. A `must-*`
+// constraint keeps a successor where it is; a `*-no-earlier-than` one raises its earliest start.
 import type { Temporal } from '@js-temporal/polyfill';
 import { normalizeDate, addWorkingHours } from './working-calendar.js';
 import {
@@ -16,6 +16,7 @@ import {
   laterOf,
   earliestStartFromPredecessor,
 } from './dependency-math.js';
+import { constrainedStart, isPinned } from './constraints.js';
 import type { Dependency, Task, TaskId, WorkingCalendar } from '../types.js';
 
 const CALLER_NAME = 'computeCascade';
@@ -132,9 +133,9 @@ export function computeCascade(
     const taskDuration = resolveDuration(task, calendar, CALLER_NAME); // task's own span, preserved on push
 
     const preds = predecessors.get(id) ?? [];
-    if (preds.length === 0) continue; // no predecessor edge → nothing constrains it
+    if (preds.length === 0 || isPinned(task)) continue; // nothing to push, or fixed by its constraint
 
-    const candidateEs = preds
+    const predecessorEs = preds
       .map((dep) => {
         const predPos = current.get(dep.from)!; // always present: earlier in topo order, or untouched original
         return earliestStartFromPredecessor(
@@ -147,6 +148,7 @@ export function computeCascade(
         );
       })
       .reduce((acc, candidate) => laterOf(acc, candidate));
+    const candidateEs = constrainedStart(task, predecessorEs, taskDuration, calendar);
 
     const curPos = current.get(id)!;
     if (compareInstant(candidateEs, curPos.start) > 0) {

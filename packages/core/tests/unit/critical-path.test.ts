@@ -440,7 +440,7 @@ describe('computeCriticalPath — N1: explicit task.duration / dependency.lag va
   });
 });
 
-describe('computeCriticalPath — constraint inert (Core v1, ALL 8 kinds required)', () => {
+describe('computeCriticalPath — asap and alap do not change the schedule', () => {
   const A = task('A', '2026-01-05T09:00', 8);
   const B = task('B', '2026-01-05T09:00', 4);
   const deps = [dep(A.id, B.id, 'FS', 2)];
@@ -449,12 +449,6 @@ describe('computeCriticalPath — constraint inert (Core v1, ALL 8 kinds require
   const constraints: TaskConstraint[] = [
     { kind: 'asap' },
     { kind: 'alap' },
-    { kind: 'must-start-on', date: '2026-01-10' },
-    { kind: 'must-finish-on', date: '2026-01-10' },
-    { kind: 'start-no-earlier-than', date: '2026-01-10' },
-    { kind: 'start-no-later-than', date: '2026-01-01' },
-    { kind: 'finish-no-earlier-than', date: '2026-01-10' },
-    { kind: 'finish-no-later-than', date: '2026-01-01' },
   ];
 
   it.each(constraints)(

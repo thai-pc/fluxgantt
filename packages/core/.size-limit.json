@@ -10,14 +10,14 @@
     "name": "Base + withRender + withInteraction (editable chart, gzip)",
     "path": "size-limit/with-render-interaction.js",
     "config": "size-limit/with-render-interaction.esbuild-config.mjs",
-    "limit": "22.25 KiB",
+    "limit": "22.5 KiB",
     "gzip": true
   },
   {
     "name": "Kitchen sink (every capability composed, gzip)",
     "path": "size-limit/kitchen-sink.js",
     "config": "size-limit/kitchen-sink.esbuild-config.mjs",
-    "limit": "27 KiB",
+    "limit": "27.25 KiB",
     "gzip": true
   },
   {
