@@ -14,14 +14,14 @@
     "@fluxgantt/core": "workspace:*",
     "@fluxgantt/react": "workspace:*",
     "@js-temporal/polyfill": "^0.5.1",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@fluxgantt/tsconfig": "workspace:*",
-    "@types/react": "^19.0.2",
-    "@types/react-dom": "^19.0.2",
-    "@vitejs/plugin-react": "^6.1.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.0"
   }
