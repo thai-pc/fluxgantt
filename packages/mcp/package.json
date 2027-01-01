@@ -52,7 +52,7 @@
     "@fluxgantt/eslint-config": "workspace:*",
     "@fluxgantt/tsconfig": "workspace:*",
     "@modelcontextprotocol/client": "^2.6.0",
-    "@types/node": "^22",
+    "@types/node": "^26",
     "tsup": "^8.3.5",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
