@@ -14,13 +14,13 @@
     "@fluxgantt/core": "workspace:*",
     "@fluxgantt/vue": "workspace:*",
     "@js-temporal/polyfill": "^0.5.1",
-    "vue": "^3.5.13"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@fluxgantt/tsconfig": "workspace:*",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^6.0.3",
     "vite": "^8.3.0",
-    "vue-tsc": "^3.3.11"
+    "vue-tsc": "^3.4.5"
   }
 }
